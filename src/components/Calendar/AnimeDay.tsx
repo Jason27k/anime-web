@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { AiringSchedule } from "@/utils/anilistTypes";
+import type { ScheduleItem } from "@/lib/catalog-types";
 import { ChevronRight, ChevronDown } from "lucide-react";
 import { AnimeMediumFormatted } from "../AnimeMediumFormatted";
 
@@ -8,7 +8,7 @@ interface AnimeDayProps {
   day: string;
   dateLabel: string;
   defaultExpanded: boolean;
-  airingSchedules: AiringSchedule[];
+  airingSchedules: ScheduleItem[];
 }
 
 const AnimeDay = ({

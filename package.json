@@ -9,7 +9,9 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:grants": "node --env-file=.env.local scripts/apply-sql.mjs scripts/rls-setup.sql",
+    "db:sync": "node --env-file=.env.local scripts/run-sync.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.10",
@@ -42,6 +44,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-intersection-observer": "^11.0.1",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1"
   },

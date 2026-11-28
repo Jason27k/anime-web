@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Star, Plus, ExternalLinkIcon, ChevronDown, ChevronUp, Play, Users } from "lucide-react";
-import { Media } from "@/utils/anilistTypes";
+import { Star, Plus, ExternalLinkIcon, ChevronDown, ChevronUp, Play, Users, CalendarClock } from "lucide-react";
+import { displayTitle, type AnimeDetail } from "@/lib/catalog-types";
 import Link from "next/link";
 import {
   Collapsible,
@@ -10,11 +10,10 @@ import {
 } from "@radix-ui/react-collapsible";
 import AnimeSheet from "./AnimeSheet";
 import { AnimeStatus } from "@/lib/api-client";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 
 interface AnimeDetailProps {
-  anime: Media;
+  anime: AnimeDetail;
   loggedIn: boolean;
   liked: boolean;
   listEntry?: { status: AnimeStatus; episode: number | null } | null;
@@ -51,13 +50,16 @@ export default function AnimeDetails({
 }: AnimeDetailProps) {
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [linkCollapsed, setLinkCollapsed] = useState(false);
-  const [selectedEpisode, setSelectedEpisode] = useState(anime.streamingEpisodes[0]);
 
-  const title = anime.title.english ?? anime.title.romaji ?? anime.title.native;
+  const title = displayTitle({
+    english: anime.titleEnglish,
+    romaji: anime.titleRomaji,
+    native: anime.titleNative,
+  });
 
-  const heroImage = anime.bannerImage || anime.coverImage.extraLarge;
+  const heroImage = anime.bannerImage || anime.coverImage;
   const score = anime.averageScore ? (anime.averageScore / 10).toFixed(1) : null;
-  const mainStudio = anime.studios.edges.find((e) => e.isMain)?.node.name;
+  const mainStudio = anime.studio;
   const streamingLinks = anime.externalLinks.filter((l) => l.type === "STREAMING");
   const mainStreamingLink =
     streamingLinks.find(
@@ -66,27 +68,15 @@ export default function AnimeDetails({
   const officialSiteLink = anime.externalLinks.find((l) => l.type === "INFO");
 
   const seasonLabel = anime.season ? seasonLabels[anime.season] : null;
-  const statusInfo = statusConfig[anime.status] ?? { label: anime.status, dot: "bg-muted-foreground" };
+  const statusInfo = (anime.status && statusConfig[anime.status]) || {
+    label: anime.status ?? "Unknown",
+    dot: "bg-muted-foreground",
+  };
 
   const popularityLabel =
     anime.popularity > 1_000_000
       ? (Math.floor(anime.popularity / 100_000) / 10).toFixed(1) + "M"
       : Math.floor(anime.popularity / 1_000) + "K";
-
-  const recommendations = (anime.recommendations?.nodes ?? []).filter(
-    (rec) =>
-      (rec.mediaRecommendation.format === "TV" || rec.mediaRecommendation.format === "ONA") &&
-      rec.mediaRecommendation.type === "ANIME"
-  );
-
-  const relatedAnime = (anime.relations?.edges ?? []).filter(
-    (rel) =>
-      (rel.node.format === "TV" || rel.node.format === "ONA") &&
-      rel.relationType !== "CHARACTER"
-  );
-
-  const hasEpisodes =
-    !!selectedEpisode && !!anime.status && anime.status !== "NOT_YET_RELEASED";
 
   return (
     <div>
@@ -167,7 +157,7 @@ export default function AnimeDetails({
             {/* Portrait */}
             <div className="hidden lg:block aspect-[2/3] rounded-xl overflow-hidden shadow-2xl border border-outline-variant/10 group">
               <img
-                src={anime.coverImage.extraLarge}
+                src={anime.coverImage}
                 alt={title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
               />
@@ -265,7 +255,7 @@ export default function AnimeDetails({
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-2 mt-2">
                   {anime.externalLinks.map((link) => (
-                    <Button key={link.id} className="w-full" variant="outline" asChild size="sm">
+                    <Button key={link.url} className="w-full" variant="outline" asChild size="sm">
                       <a href={link.url} target="_blank" rel="noopener noreferrer">
                         <ExternalLinkIcon size={14} className="mr-2" /> {link.site}
                       </a>
@@ -291,209 +281,31 @@ export default function AnimeDetails({
             </div>
           </section>
 
-          {/* Episodes */}
-          {hasEpisodes && (
+          {/* Upcoming episodes */}
+          {anime.upcomingEpisodes.length > 0 && (
             <section>
-              <SectionHeading>Episodes</SectionHeading>
-              <div className="bg-surface-container-low rounded-2xl overflow-hidden">
-                {/* Selected episode preview */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-8 border-b border-outline-variant/10">
-                  <div className="aspect-video relative rounded-xl overflow-hidden">
-                    <img
-                      src={selectedEpisode.thumbnail}
-                      alt={selectedEpisode.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                      <a
-                        href={selectedEpisode.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 bg-primary text-background font-bold px-5 py-2.5 rounded-lg hover:brightness-110 transition-all"
-                      >
-                        <Play size={16} fill="currentColor" /> Watch
-                      </a>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <h3 className="text-xl font-bold mb-2 text-foreground">{selectedEpisode.title}</h3>
-                    <p className="text-muted-foreground text-sm">on {selectedEpisode.site}</p>
-                  </div>
-                </div>
-                {/* Episode grid */}
-                <ScrollArea className="h-[320px] p-6">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {anime.streamingEpisodes.map((ep, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setSelectedEpisode(ep)}
-                        className={`flex flex-col rounded-lg overflow-hidden hover:ring-2 ring-primary/50 transition-all text-left ${selectedEpisode === ep ? "ring-2 ring-primary" : ""}`}
-                      >
-                        <img src={ep.thumbnail} alt={ep.title} className="w-full aspect-video object-cover" />
-                        <p className="text-xs p-2 text-muted-foreground line-clamp-2">{ep.title}</p>
-                      </button>
-                    ))}
-                  </div>
-                </ScrollArea>
-              </div>
-            </section>
-          )}
-
-          {/* Characters & Cast */}
-          {(anime.characterPreview?.edges?.length ?? 0) > 0 && (
-            <section>
-              <SectionHeading>Characters &amp; Cast</SectionHeading>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {anime.characterPreview!.edges.map((char) => {
-                  const jaVA = char.voiceActors.find((va) => va.language === "Japanese") ?? char.voiceActors[0];
-                  return (
-                    <div
-                      key={char.id}
-                      className="flex items-center justify-between bg-surface-container-low p-4 rounded-xl hover:bg-surface-container-high transition-colors"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <img
-                          src={char.node.image.large}
-                          alt={char.node.name.userPreferred}
-                          className="w-14 h-14 rounded-full object-cover grayscale hover:grayscale-0 transition-all shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <h4 className="font-bold text-foreground truncate">{char.node.name.userPreferred}</h4>
-                          <span className="text-xs text-muted-foreground uppercase tracking-wider">{char.role}</span>
-                        </div>
-                      </div>
-                      {jaVA && (
-                        <div className="text-right shrink-0 ml-4">
-                          <h4 className="font-medium text-primary text-sm">{jaVA.name.userPreferred}</h4>
-                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                            {jaVA.language} VA
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* Production Staff */}
-          {(anime.staffPreview?.edges?.length ?? 0) > 0 && (
-            <section>
-              <SectionHeading>Production Staff</SectionHeading>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {anime.staffPreview!.edges.map((person) => (
-                  <div
-                    key={person.id}
-                    className="bg-surface-container-low p-5 rounded-xl text-center hover:bg-surface-container-high transition-colors border border-outline-variant/5"
-                  >
-                    <img
-                      src={person.node.image.large}
-                      alt={person.node.name.userPreferred}
-                      className="w-16 h-16 rounded-full object-cover mx-auto mb-3 grayscale hover:grayscale-0 transition-all"
-                    />
-                    <span className="block text-[10px] font-bold text-primary uppercase tracking-widest mb-1">{person.role}</span>
-                    <p className="font-bold text-foreground text-sm">{person.node.name.userPreferred}</p>
-                  </div>
+              <SectionHeading>Upcoming Episodes</SectionHeading>
+              <ul className="bg-surface-container-low rounded-2xl divide-y divide-outline-variant/10">
+                {anime.upcomingEpisodes.map((ep) => (
+                  <li key={ep.episode} className="flex items-center justify-between px-6 py-4">
+                    <span className="font-bold text-foreground">Episode {ep.episode}</span>
+                    <span className="flex items-center gap-2 text-muted-foreground text-sm">
+                      <CalendarClock size={14} className="text-primary" />
+                      {new Date(ep.airingAt * 1000).toLocaleString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
         </div>
       </section>
-
-      {/* ── Recommendations ── */}
-      {recommendations.length > 0 && (
-        <section className="w-[calc(100%+2.5rem)] -mx-5 lg:w-[calc(100%+5rem)] lg:-mx-10 xl:w-[calc(100%+8.5rem)] xl:-mx-17 2xl:w-[calc(100%+12rem)] 2xl:-mx-24 min-[1750px]:mx-0 min-[1750px]:w-full bg-surface-container-low/50 py-20 px-5 lg:px-10 xl:px-17 2xl:px-24">
-          <div className="max-w-screen-2xl mx-auto">
-            <div className="flex items-end justify-between mb-10">
-              <div>
-                <span className="text-primary font-bold tracking-[0.2em] uppercase text-sm block mb-2">Discovery</span>
-                <h2 className="text-4xl font-black uppercase tracking-tighter text-foreground">Recommended For You</h2>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-              {recommendations.slice(0, 6).map((rec) => {
-                const recTitle =
-                  rec.mediaRecommendation.title.english ??
-                  rec.mediaRecommendation.title.romaji ??
-                  rec.mediaRecommendation.title.native;
-                return (
-                  <Link
-                    key={rec.id}
-                    href={`/anime/${rec.mediaRecommendation.id}`}
-                    className="group"
-                  >
-                    <div className="aspect-[2/3] rounded-lg overflow-hidden mb-3 relative">
-                      <img
-                        src={rec.mediaRecommendation.coverImage.large}
-                        alt={recTitle}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
-                        <span className="bg-primary text-background text-[10px] font-black px-2 py-0.5 rounded">
-                          {rec.mediaRecommendation.format}
-                        </span>
-                      </div>
-                    </div>
-                    <h3 className="font-bold text-foreground truncate text-sm group-hover:text-primary transition-colors">
-                      {recTitle}
-                    </h3>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── Related Anime ── */}
-      {relatedAnime.length > 0 && (
-        <section className="w-[calc(100%+2.5rem)] -mx-5 lg:w-[calc(100%+5rem)] lg:-mx-10 xl:w-[calc(100%+8.5rem)] xl:-mx-17 2xl:w-[calc(100%+12rem)] 2xl:-mx-24 min-[1750px]:mx-0 min-[1750px]:w-full py-20 px-5 lg:px-10 xl:px-17 2xl:px-24">
-          <div className="max-w-screen-2xl mx-auto">
-            <div className="flex items-end justify-between mb-10">
-              <div>
-                <span className="text-primary font-bold tracking-[0.2em] uppercase text-sm block mb-2">Series</span>
-                <h2 className="text-4xl font-black uppercase tracking-tighter text-foreground">Related Anime</h2>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-              {relatedAnime.slice(0, 6).map((rel) => {
-                const relTitle =
-                  rel.node.title.english ??
-                  rel.node.title.romaji ??
-                  rel.node.title.native;
-                return (
-                  <Link
-                    key={rel.id}
-                    href={`/anime/${rel.node.id}`}
-                    className="group"
-                  >
-                    <div className="aspect-[2/3] rounded-lg overflow-hidden mb-3 relative">
-                      <img
-                        src={rel.node.coverImage.large}
-                        alt={relTitle}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
-                        <span className="bg-primary text-background text-[10px] font-black px-2 py-0.5 rounded">
-                          {rel.node.format}
-                        </span>
-                        </div>
-                    </div>
-                    <h3 className="font-bold text-foreground truncate text-sm group-hover:text-primary transition-colors">
-                      {relTitle}
-                    </h3>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">
-                      {rel.relationType.replace(/_/g, " ")}
-                    </p>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* AnimeSheet */}
       {loggedIn && (
@@ -503,7 +315,7 @@ export default function AnimeDetails({
           animeId={anime.id}
           animeTitle={title}
           totalEpisodes={anime.episodes ?? null}
-          coverImage={anime.coverImage.extraLarge}
+          coverImage={anime.coverImage}
           isInList={liked}
           currentStatus={listEntry?.status}
           currentEpisode={listEntry?.episode}

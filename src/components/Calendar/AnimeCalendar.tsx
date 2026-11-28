@@ -1,15 +1,14 @@
 "use client";
 import { useState } from "react";
 import AnimeDay from "./AnimeDay";
-import { AiringSchedule } from "@/utils/anilistTypes";
-import { convertUTCToLocal } from "@/utils/date";
+import type { ScheduleItem } from "@/lib/catalog-types";
 
 const AnimeCalendar = ({
   airingSchedules,
   loggedIn,
   ids,
 }: {
-  airingSchedules: AiringSchedule[];
+  airingSchedules: ScheduleItem[];
   loggedIn: boolean;
   ids: number[];
 }) => {
@@ -74,12 +73,18 @@ const AnimeCalendar = ({
       <div className="space-y-4">
         {days.map((_, index) => {
           const dayIndex = (index + offset) % 7;
-          const daySchedules = visibleSchedules.filter(
-            (schedule) =>
-              convertUTCToLocal(schedule.airingAt).getDay() === dayIndex
-          );
+          // Bucket by the viewer's local calendar day, not by weekday, since
+          // the server sends a window wider than 7 days.
           const date = new Date(today);
-          date.setDate(today.getDate() + index);
+          date.setHours(0, 0, 0, 0);
+          date.setDate(date.getDate() + index);
+          const nextDate = new Date(date);
+          nextDate.setDate(nextDate.getDate() + 1);
+          const dayStart = date.getTime() / 1000;
+          const dayEnd = nextDate.getTime() / 1000;
+          const daySchedules = visibleSchedules.filter(
+            (s) => s.airingAt >= dayStart && s.airingAt < dayEnd
+          );
           const dateLabel = date.toLocaleDateString("en-US", {
             month: "long",
             day: "numeric",

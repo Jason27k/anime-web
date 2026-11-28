@@ -1,25 +1,22 @@
-CREATE EXTENSION IF NOT EXISTS pg_session_jwt;
+-- Table privileges for Neon's JWT roles. Run after `npm run db:push`
+-- (which creates the tables and RLS policies from src/lib/schema.ts):
+--
+--   npm run db:grants
+--
+-- Idempotent. Needs the `authenticated` / `anonymous` roles and the
+-- pg_session_jwt extension (created by Neon when the Data API is enabled).
+-- No Neon auth provider is needed: the app sets the user id itself
+-- (see asUser() in src/lib/db.ts). Policies live in the Drizzle schema.
 
-DO $$ BEGIN
-  CREATE ROLE authenticated;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
+GRANT USAGE ON SCHEMA public TO authenticated, anonymous;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON "my_animes" TO authenticated;
-GRANT USAGE ON SEQUENCE "my_animes_id_seq" TO authenticated;
+-- User data: RLS policies restrict rows to auth.user_id().
+GRANT SELECT, INSERT, UPDATE, DELETE ON my_animes TO authenticated;
+GRANT USAGE ON SEQUENCE my_animes_id_seq TO authenticated;
 
-ALTER TABLE "my_animes" ENABLE ROW LEVEL SECURITY;
+-- Public catalog: read-only for JWT roles; only the owner (sync job) writes.
+GRANT SELECT ON anime, airing_episode TO authenticated, anonymous;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON anime, airing_episode FROM authenticated, anonymous;
 
-CREATE POLICY "users_select_own" ON "my_animes"
-  FOR SELECT USING (user_id = auth.user_id());
-
-CREATE POLICY "users_insert_own" ON "my_animes"
-  FOR INSERT WITH CHECK (user_id = auth.user_id());
-
-CREATE POLICY "users_update_own" ON "my_animes"
-  FOR UPDATE
-  USING (user_id = auth.user_id())
-  WITH CHECK (user_id = auth.user_id());
-
-CREATE POLICY "users_delete_own" ON "my_animes"
-  FOR DELETE USING (user_id = auth.user_id());
+-- Internal.
+REVOKE ALL ON sync_state FROM authenticated, anonymous;

@@ -1,9 +1,9 @@
 import {
   animeSearch,
-  fetchMyAnimeIds,
   fetchTodaySchedule,
   fetchWatchlistAiring,
-} from "@/app/actions";
+} from "@/app/discover-actions";
+import { fetchMyAnimeIds } from "@/app/actions";
 import AnimeHomeRows from "@/components/AnimeHomeRows";
 import AnimeRow from "@/components/AnimeRow";
 import HeroCarousel from "@/components/HeroCarousel";
@@ -36,6 +36,15 @@ function getSeasonInfo() {
   return { year, currentSeason, nextSeason, nextSeasonYear };
 }
 
+async function safeSearch(variables: Parameters<typeof animeSearch>[0]) {
+  try {
+    return await animeSearch(variables);
+  } catch (error) {
+    console.error("Home page AniList search failed:", error);
+    return null;
+  }
+}
+
 const page = async () => {
   const user = await currentUser();
   const loggedIn = !!(user?.id);
@@ -52,10 +61,13 @@ const page = async () => {
   ] = await Promise.all([
     fetchTodaySchedule(),
     fetchMyAnimeIds(),
-    animeSearch({ seasonYear: nextSeasonYear, season: nextSeason, page: 1 }),
-    animeSearch({ seasonYear: year, season: currentSeason, sort: ["TRENDING_DESC"], page: 1 }),
-    animeSearch({ sort: ["POPULARITY_DESC"], page: 1 }),
-    animeSearch({ sort: ["SCORE_DESC"], page: 1 }),
+    // Never let an AniList failure (e.g. 429) throw out of the render: a
+    // failed RSC request makes Next hard-reload the page, which hits AniList
+    // again and loops. Fall through to the "Failed to load" state instead.
+    safeSearch({ seasonYear: nextSeasonYear, season: nextSeason, page: 1 }),
+    safeSearch({ seasonYear: year, season: currentSeason, sort: ["TRENDING_DESC"], page: 1 }),
+    safeSearch({ sort: ["POPULARITY_DESC"], page: 1 }),
+    safeSearch({ sort: ["SCORE_DESC"], page: 1 }),
   ]);
 
   const upcoming: MediaDisplay[] = upcomingResponse?.data.Page.media ?? [];
