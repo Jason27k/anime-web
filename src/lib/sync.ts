@@ -28,6 +28,9 @@ const REFRESH_LIST_ANIME_AFTER_DAYS = 7;
 // AniList allows ~30 req/min while degraded (90 normally). Stay under 30.
 const REQUEST_GAP_MS = 2_100;
 const UPSERT_CHUNK = 200;
+// Vercel Hobby caps functions at 60s. Stop calling AniList after 45s so the
+// database writes still finish; whatever was fetched by then is kept.
+const ANILIST_BUDGET_MS = 45_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -121,17 +124,41 @@ async function upsertEpisodes(rows: Map<string, NewAiringEpisodeRow>) {
 
 // ---- fetch steps ----
 
-async function fetchScheduleWindow(from: number, to: number) {
+type Fetched = {
+  animeRows: Map<number, NewAnimeRow>;
+  episodeRows: Map<string, NewAiringEpisodeRow>;
+  /** Set when fetching stopped early; rows fetched before that are kept. */
+  partialError: string | null;
+};
+
+async function fetchScheduleWindow(
+  from: number,
+  to: number,
+  deadline: number
+): Promise<Fetched> {
   const animeRows = new Map<number, NewAnimeRow>();
   const episodeRows = new Map<string, NewAiringEpisodeRow>();
 
   for (let page = 1; page <= MAX_SCHEDULE_PAGES; page++) {
-    if (page > 1) await sleep(REQUEST_GAP_MS);
-    const data = await anilistQuery<SchedulePageResponse>(SCHEDULE_PAGE_QUERY, {
-      from,
-      to,
-      page,
-    });
+    if (page > 1) {
+      if (Date.now() + REQUEST_GAP_MS >= deadline) {
+        return { animeRows, episodeRows, partialError: `time budget hit after ${page - 1} schedule pages` };
+      }
+      await sleep(REQUEST_GAP_MS);
+    }
+
+    let data: SchedulePageResponse;
+    try {
+      data = await anilistQuery<SchedulePageResponse>(
+        SCHEDULE_PAGE_QUERY,
+        { from, to, page },
+        deadline
+      );
+    } catch (err) {
+      // Nothing fetched yet: the whole sync failed. Otherwise keep what we have.
+      if (page === 1) throw err;
+      return { animeRows, episodeRows, partialError: `schedule page ${page}: ${(err as Error).message}` };
+    }
 
     for (const s of data.Page.airingSchedules) {
       animeRows.set(s.media.id, mapMedia(s.media));
@@ -145,7 +172,7 @@ async function fetchScheduleWindow(from: number, to: number) {
     if (!data.Page.pageInfo.hasNextPage) break;
   }
 
-  return { animeRows, episodeRows };
+  return { animeRows, episodeRows, partialError: null };
 }
 
 /**
@@ -164,23 +191,33 @@ async function listAnimeNeedingRefresh(alreadySynced: Set<number>) {
   return rows.map((r) => r.id).filter((id) => !alreadySynced.has(id));
 }
 
-async function fetchMediaByIds(ids: number[]) {
+/** Best-effort: never throws; stops at the first failure or the deadline. */
+async function fetchMediaByIds(ids: number[], deadline: number): Promise<Fetched> {
   const animeRows = new Map<number, NewAnimeRow>();
   const episodeRows = new Map<string, NewAiringEpisodeRow>();
 
-  for (const [i, batch] of chunk(ids, 50).entries()) {
-    if (i > 0) await sleep(REQUEST_GAP_MS);
-    const data = await anilistQuery<MediaByIdsResponse>(MEDIA_BY_IDS_QUERY, {
-      ids: batch,
-    });
-    for (const m of data.Page.media) {
-      animeRows.set(m.id, mapMedia(m));
-      const ep = nextEpisodeRow(m);
-      if (ep) episodeRows.set(`${ep.animeId}:${ep.episode}`, ep);
+  for (const batch of chunk(ids, 50)) {
+    if (Date.now() + REQUEST_GAP_MS >= deadline) {
+      return { animeRows, episodeRows, partialError: "time budget hit during list backfill" };
+    }
+    await sleep(REQUEST_GAP_MS);
+    try {
+      const data = await anilistQuery<MediaByIdsResponse>(
+        MEDIA_BY_IDS_QUERY,
+        { ids: batch },
+        deadline
+      );
+      for (const m of data.Page.media) {
+        animeRows.set(m.id, mapMedia(m));
+        const ep = nextEpisodeRow(m);
+        if (ep) episodeRows.set(`${ep.animeId}:${ep.episode}`, ep);
+      }
+    } catch (err) {
+      return { animeRows, episodeRows, partialError: `list backfill: ${(err as Error).message}` };
     }
   }
 
-  return { animeRows, episodeRows };
+  return { animeRows, episodeRows, partialError: null };
 }
 
 // ---- entry point ----
@@ -191,6 +228,8 @@ export type SyncResult = {
   listAnimeBackfilled: number;
   episodesPruned: number;
   durationMs: number;
+  /** Why the run stopped early, if it did (data fetched so far was saved). */
+  partial: string | null;
 };
 
 async function recordSyncState(values: Partial<typeof syncState.$inferInsert>) {
@@ -207,13 +246,15 @@ async function recordSyncState(values: Partial<typeof syncState.$inferInsert>) {
  */
 export async function runSync(): Promise<SyncResult> {
   const started = Date.now();
+  const deadline = started + ANILIST_BUDGET_MS;
   await recordSyncState({ lastAttemptAt: new Date() });
 
   try {
     const now = Math.floor(started / 1000);
     const schedule = await fetchScheduleWindow(
       now - LOOKBACK_DAYS * DAY,
-      now + LOOKAHEAD_DAYS * DAY
+      now + LOOKAHEAD_DAYS * DAY,
+      deadline
     );
     // Anime first — airing_episode has a foreign key to it.
     await upsertAnime(schedule.animeRows);
@@ -222,13 +263,13 @@ export async function runSync(): Promise<SyncResult> {
     const backfillIds = await listAnimeNeedingRefresh(
       new Set(schedule.animeRows.keys())
     );
-    let backfilled: Awaited<ReturnType<typeof fetchMediaByIds>> = {
+    let backfilled: Fetched = {
       animeRows: new Map(),
       episodeRows: new Map(),
+      partialError: null,
     };
-    if (backfillIds.length) {
-      await sleep(REQUEST_GAP_MS);
-      backfilled = await fetchMediaByIds(backfillIds);
+    if (backfillIds.length && !schedule.partialError) {
+      backfilled = await fetchMediaByIds(backfillIds, deadline);
       await upsertAnime(backfilled.animeRows);
       await upsertEpisodes(backfilled.episodeRows);
     }
@@ -245,11 +286,14 @@ export async function runSync(): Promise<SyncResult> {
       listAnimeBackfilled: backfilled.animeRows.size,
       episodesPruned: pruned.length,
       durationMs: Date.now() - started,
+      partial: schedule.partialError ?? backfilled.partialError,
     };
 
     await recordSyncState({
       lastSuccessAt: new Date(),
-      lastError: null,
+      lastError: result.partial
+        ? `${new Date().toISOString()}: partial run: ${result.partial}`.slice(0, 2000)
+        : null,
       animeSynced: result.animeSynced,
       episodesSynced: result.episodesSynced,
     });

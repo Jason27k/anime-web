@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { runSync } from "@/lib/sync";
 
-// The sync paces AniList requests (~2s apart), so a full run takes ~1 min.
-// 300s is the Vercel Hobby ceiling.
-export const maxDuration = 300;
+// Vercel Hobby allows at most 60s. A normal run takes ~20s; runSync() stops
+// calling AniList after 45s and saves what it has, so it fits.
+export const maxDuration = 60;
 
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;

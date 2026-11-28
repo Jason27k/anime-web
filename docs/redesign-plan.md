@@ -142,7 +142,7 @@ sync_state (single row, id = 1)
 
 **Retries:** wrap the AniList fetch in 3 attempts with exponential backoff (2s, 8s, 20s). Respect `Retry-After` on 429 responses.
 
-**Timeout:** set `export const maxDuration = 300` (the Hobby maximum with Fluid compute). The sync should finish well under 60 seconds.
+**Timeout:** `export const maxDuration = 60`. Vercel rejected 300 on this Hobby project, so 60 is the maximum here. A normal run takes 13 to 20 seconds. The sync stops calling AniList after 45 seconds, saves what it has fetched, and records the run as partial in `sync_state.last_error`.
 
 **Manual trigger:** the same endpoint can be called with `curl -H "Authorization: Bearer $CRON_SECRET"` for local or dev seeding.
 

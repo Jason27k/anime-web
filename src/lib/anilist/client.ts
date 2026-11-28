@@ -1,7 +1,8 @@
 import "server-only";
 
 const ANILIST_URL = "https://graphql.anilist.co";
-const BACKOFF_MS = [2_000, 8_000, 20_000];
+const BACKOFF_MS = [2_000, 5_000];
+const REQUEST_TIMEOUT_MS = 10_000;
 
 export class AniListError extends Error {
   constructor(
@@ -18,7 +19,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function attemptQuery<T>(
   query: string,
-  variables?: Record<string, unknown>
+  variables: Record<string, unknown> | undefined,
+  timeoutMs: number
 ): Promise<T> {
   let res: Response;
   try {
@@ -27,7 +29,7 @@ async function attemptQuery<T>(
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables }),
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     // Network error / timeout
@@ -57,18 +59,32 @@ async function attemptQuery<T>(
 /**
  * POST a GraphQL query to AniList, retrying 429 / 5xx / network failures with
  * backoff (honouring Retry-After). Only the sync job should call this.
+ *
+ * `deadline` (epoch ms) caps the whole call including retries, so the sync
+ * stays inside the serverless function's time limit.
  */
 export async function anilistQuery<T>(
   query: string,
-  variables?: Record<string, unknown>
+  variables?: Record<string, unknown>,
+  deadline = Infinity
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1_000) {
+      throw new AniListError("AniList sync time budget exhausted", false);
+    }
     try {
-      return await attemptQuery<T>(query, variables);
+      return await attemptQuery<T>(
+        query,
+        variables,
+        Math.min(REQUEST_TIMEOUT_MS, remaining)
+      );
     } catch (err) {
       const e = err as AniListError;
-      if (!e.retryable || attempt >= BACKOFF_MS.length - 1) throw e;
-      await sleep(e.retryAfterMs ?? BACKOFF_MS[attempt]);
+      if (!e.retryable || attempt >= BACKOFF_MS.length) throw e;
+      const wait = e.retryAfterMs ?? BACKOFF_MS[attempt];
+      if (Date.now() + wait >= deadline) throw e;
+      await sleep(wait);
     }
   }
 }
