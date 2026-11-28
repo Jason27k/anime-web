@@ -7,7 +7,7 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 | Phase | State |
 |---|---|
 | 1 — Own the data | **Deployed to production on 2026-11-28** (PR #4). The first sync was run manually, and the calendar loads from Postgres. |
-| 2 — Cut scope + Vercel Schedules | Not started. Includes moving from the legacy cron job to Vercel Schedules (§4) and fixing the Preview `DATABASE_URL`. |
+| 2 — Cut scope + Vercel Schedules | **Code done on `feat/phase-2-cut-scope` (2026-11-28), not deployed yet.** Left to do: deploy and confirm the `sync-schedule` Schedule runs (step 5), and fix the Preview `DATABASE_URL` (step 6). Both happen in the Vercel and Neon dashboards. |
 | 3–5 | Not started |
 
 ### Rolling out phase 1
@@ -25,6 +25,16 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 - **Kept `external_links` and `trailer`** on `anime` (cheap jsonb columns). Where to watch is useful for a schedule app.
 - **Redis is no longer used by list or catalog code.** Only `src/app/discover-actions.ts` (home and search, deleted in phase 2) still uses it.
 - **Detail pages for anime that aren't in the catalog return 404.** During phase 1, links from home and search to shows outside the schedule window hit this until phase 2 removes those pages.
+
+### Decisions made in phase 2
+- **Cache Components is on** (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`). It's required for `"use cache"`. The build passed with no other changes, because every page that reads request data already sits under a `loading.tsx` or `<Suspense>`.
+- **Catalog caching:** `getWeekSchedule`, `getAnimeDetail` and `getSyncStatus` in `src/lib/catalog.ts` use `"use cache"` + `cacheTag("catalog")` + `cacheLife("hours")`. `runSync()` calls `revalidateTag("catalog", { expire: 0 })` when it finishes, including after a failed run, since earlier steps may already have written data. `getWeekSchedule` computes its time window inside the cache entry; the window has a day of slack on each side, so an entry up to an hour old still covers the visible week.
+- **Redis removed** (`src/lib/cache.ts`, `@upstash/redis`). `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` can be deleted from Vercel.
+- **`@tanstack/react-query` removed** (open decision closed). Also removed: `cmdk`, `react-intersection-observer`, and the popover, select, scroll-area, tabs, switch and separator Radix packages and their `ui/*` files. `@radix-ui/react-collapsible` and `react-slider` stay (detail page and `AnimeSheet`).
+- **Header:** "Schedule" (`/`) and, when signed in, "My List". The empty list state links to the schedule instead of search. Genre chips on the detail page are plain text now.
+- **Pre-existing lint errors fixed** so `npm run lint` passes: `Provider` and `AnimeSheet`'s `useMediaQuery` now use `useSyncExternalStore` instead of calling setState in an effect.
+- **Not done in phase 2:** replacing `myAnimeTypes.Anime` with the Drizzle row type is left for phase 3, when `/my-anime` is reworked. `src/utils/anilistTypes.ts` was trimmed to the three UI types still in use.
+- **Known:** `/anime/<unknown id>` renders the not-found page but with HTTP 200, because `notFound()` runs inside `<Suspense>` after streaming has started. Fix in phase 4 by looking the anime up before the Suspense boundary.
 
 ## Goals
 
@@ -150,7 +160,7 @@ sync_state (single row, id = 1)
 
 ### Scheduling on Vercel Hobby
 
-**Now (phase 1):** a legacy Vercel cron job in `vercel.json`:
+**Phase 1 (replaced in phase 2):** a legacy Vercel cron job in `vercel.json`:
 
 ```json
 { "crons": [{ "path": "/api/cron/sync-schedule", "schedule": "0 9 * * *" }] }
@@ -339,6 +349,6 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 ## 12. Open decisions
 
 - [x] RLS: option B (proper RLS), done in phase 1.
-- [ ] Keep `@tanstack/react-query`? It's likely unnecessary once search and infinite scroll are gone.
+- [x] Keep `@tanstack/react-query`? No, removed in phase 2.
 - [ ] Popularity threshold default (currently 2000), and whether to expose it as a slider or a simple toggle.
 - [ ] Sync frequency with Schedules: every 6h (`0 */6 * * *`) is proposed. Hourly also fits within Hobby's run allowance if faster delay updates are wanted.

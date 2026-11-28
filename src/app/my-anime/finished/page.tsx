@@ -1,4 +1,4 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { AnimeInfo } from "@/utils/myAnimeTypes";
 import AnimeList from "@/components/AnimeList";
@@ -14,8 +14,8 @@ export default async function Page({
 }: {
   searchParams?: Promise<{ [key: string]: string | undefined }>;
 }) {
-  const user = await currentUser();
-  if (!user) return <NoUserFound />;
+  const { userId } = await auth();
+  if (!userId) return <NoUserFound />;
 
   const page = (await searchParams)?.page;
   if (page && isNaN(parseInt(page))) return <div>Page not found</div>;

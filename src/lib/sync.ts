@@ -1,4 +1,5 @@
 import "server-only";
+import { revalidateTag } from "next/cache";
 import { getTableColumns, lt, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { ownerDb } from "@/lib/db";
@@ -11,6 +12,7 @@ import {
   type NewAnimeRow,
 } from "@/lib/schema";
 import { anilistQuery } from "@/lib/anilist/client";
+import { CATALOG_TAG } from "@/lib/catalog";
 import {
   MEDIA_BY_IDS_QUERY,
   SCHEDULE_PAGE_QUERY,
@@ -297,11 +299,16 @@ export async function runSync(): Promise<SyncResult> {
       animeSynced: result.animeSynced,
       episodesSynced: result.episodesSynced,
     });
+    // Expire immediately: this runs from a route handler, not a server
+    // action, so there's no visitor waiting on stale-while-revalidate.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
     return result;
   } catch (err) {
     await recordSyncState({
       lastError: `${new Date().toISOString()}: ${(err as Error).message}`.slice(0, 2000),
     }).catch(() => {});
+    // Earlier steps may have written data before the failure.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
     throw err;
   }
 }

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { convertUTCToLocal } from "@/utils/date";
 
-// Structural so both AniList-shaped (home/search) and catalog-shaped
+// Structural so both list-shaped and catalog-shaped
 // (schedule) data fit.
 type CardAnime = {
   id: number;

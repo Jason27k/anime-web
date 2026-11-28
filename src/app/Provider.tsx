@@ -1,6 +1,5 @@
 "use client";
-import { createContext, useState, useEffect } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createContext, useCallback, useMemo, useSyncExternalStore } from "react";
 
 export type CardSize = "small" | "medium" | "large";
 export type GridDensity = "compact" | "comfortable" | "spacious";
@@ -19,14 +18,6 @@ const defaultSettings: UserSettings = {
   showEpisodeProgress: true,
 };
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 10,
-    },
-  },
-});
-
 export const SettingsContext = createContext<{
   settings: UserSettings;
   updateSettings: (updates: Partial<UserSettings>) => void;
@@ -36,37 +27,45 @@ export const SettingsContext = createContext<{
 });
 
 const SETTINGS_KEY = "animetrove-settings";
+const SETTINGS_EVENT = "animetrove-settings-change";
+
+// Settings live in localStorage; useSyncExternalStore reads them without a
+// setState-in-effect, and the server snapshot (null) renders the defaults.
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SETTINGS_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SETTINGS_EVENT, onChange);
+  };
+}
+
+function parseSettings(raw: string | null): UserSettings {
+  if (!raw) return defaultSettings;
+  try {
+    return { ...defaultSettings, ...JSON.parse(raw) };
+  } catch {
+    return defaultSettings;
+  }
+}
 
 export default function Provider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<UserSettings>(defaultSettings);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(SETTINGS_KEY),
+    () => null
+  );
+  const settings = useMemo(() => parseSettings(raw), [raw]);
 
-  useEffect(() => {
-    const stored = localStorage.getItem(SETTINGS_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        setSettings({ ...defaultSettings, ...parsed });
-      } catch {
-        // Invalid JSON, use defaults
-      }
-    }
-    setIsLoaded(true);
+  const updateSettings = useCallback((updates: Partial<UserSettings>) => {
+    const next = { ...parseSettings(localStorage.getItem(SETTINGS_KEY)), ...updates };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
   }, []);
-
-  useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    }
-  }, [settings, isLoaded]);
-
-  const updateSettings = (updates: Partial<UserSettings>) => {
-    setSettings((prev) => ({ ...prev, ...updates }));
-  };
 
   return (
     <SettingsContext.Provider value={{ settings, updateSettings }}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      {children}
     </SettingsContext.Provider>
   );
 }

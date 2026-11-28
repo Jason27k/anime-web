@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, eq, gte, inArray, lte, gt, not } from "drizzle-orm";
 import { ownerDb } from "@/lib/db";
 import { anime, airingEpisode, syncState } from "@/lib/schema";
@@ -11,6 +12,10 @@ import type {
 // Catalog reads only. The catalog is public data, so these use the owner
 // connection (no user JWT needed, works for signed-out visitors). Nothing
 // here talks to AniList.
+//
+// Every read is cached under the `catalog` tag; the sync job revalidates it
+// after writing, so pages see new data as soon as a sync finishes.
+export const CATALOG_TAG = "catalog";
 
 const toUnix = (d: Date) => Math.floor(d.getTime() / 1000);
 
@@ -75,7 +80,12 @@ const HOUR_MS = 60 * 60 * 1000;
  * the viewer's timezone, so this returns a window wide enough to cover it
  * anywhere (UTC-12 … UTC+14); the client buckets into local days.
  */
-export function getWeekSchedule(filters?: ScheduleFilters) {
+export async function getWeekSchedule(filters?: ScheduleFilters) {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("hours");
+  // Frozen with the cache entry (≤1h old). The window has a day of slack on
+  // both sides, so that doesn't drop anything from the visible week.
   const now = Date.now();
   return getSchedule(
     new Date(now - 36 * HOUR_MS),
@@ -85,6 +95,9 @@ export function getWeekSchedule(filters?: ScheduleFilters) {
 }
 
 export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("hours");
   const [row] = await ownerDb.select().from(anime).where(eq(anime.id, id));
   if (!row) return null;
 
@@ -109,6 +122,9 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
 }
 
 export async function getSyncStatus(): Promise<SyncStatus> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("hours");
   try {
     const [row] = await ownerDb
       .select({ lastSuccessAt: syncState.lastSuccessAt, lastError: syncState.lastError })
