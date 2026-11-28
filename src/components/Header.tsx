@@ -4,13 +4,7 @@ import { Button } from "./ui/button";
 import Link from "next/link";
 import { Calendar, Search } from "lucide-react";
 import Logo from "./Logo";
-import {
-  SignInButton,
-  SignUpButton,
-  SignedIn,
-  SignedOut,
-  useUser,
-} from "@clerk/clerk-react";
+import { Show, SignInButton, SignUpButton, useUser } from "@clerk/nextjs";
 
 const Header = ({ children }: { children: ReactNode }) => {
   const { user } = useUser();
@@ -42,7 +36,7 @@ const Header = ({ children }: { children: ReactNode }) => {
           >
             <Calendar className="h-5 w-5" />
           </Link>
-          <SignedIn>
+          <Show when="signed-in">
             <Link href="/my-anime" className="ml-1 p-0.5 rounded-full ring-1 ring-transparent hover:ring-primary transition-all duration-200">
               <img
                 src={user?.imageUrl}
@@ -50,15 +44,15 @@ const Header = ({ children }: { children: ReactNode }) => {
                 className="h-8 w-8 rounded-full object-cover"
               />
             </Link>
-          </SignedIn>
-          <SignedOut>
+          </Show>
+          <Show when="signed-out">
             <Button
               className="bg-primary text-background font-bold text-sm px-4 hover:bg-primary/80 transition-all duration-200"
               asChild
             >
               <SignInButton />
             </Button>
-          </SignedOut>
+          </Show>
         </div>
 
         {/* Desktop Nav */}
@@ -80,7 +74,7 @@ const Header = ({ children }: { children: ReactNode }) => {
 
           <div className="w-px h-5 bg-outline-variant/30 mx-2" />
 
-          <SignedOut>
+          <Show when="signed-out">
             <Button
               className="text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all duration-200 text-sm font-medium"
               variant="ghost"
@@ -94,9 +88,9 @@ const Header = ({ children }: { children: ReactNode }) => {
             >
               <SignInButton />
             </Button>
-          </SignedOut>
+          </Show>
 
-          <SignedIn>
+          <Show when="signed-in">
             <Link
               href="/my-anime"
               className="p-0.5 rounded-full ring-1 ring-transparent hover:ring-primary transition-all duration-200"
@@ -107,7 +101,7 @@ const Header = ({ children }: { children: ReactNode }) => {
                 className="h-8 w-8 rounded-full object-cover"
               />
             </Link>
-          </SignedIn>
+          </Show>
         </div>
         </div>
       </nav>

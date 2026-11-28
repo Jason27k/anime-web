@@ -1,97 +1,169 @@
 "use client";
 
 import Link from "next/link";
-import * as Clerk from "@clerk/elements/common";
-import * as SignIn from "@clerk/elements/sign-in";
 import { useState } from "react";
-import { Eye } from "lucide-react";
-import Logo from "@/components/Logo";
+import { useSignIn } from "@clerk/nextjs";
+import {
+  AuthCard,
+  CodeInput,
+  ErrorText,
+  Field,
+  PasswordInput,
+  SubmitButton,
+  errorMessage,
+  inputClass,
+  useFinalizeNavigate,
+} from "@/components/auth/AuthUI";
+
+type SecondFactor = "totp" | "email_code" | "phone_code";
 
 export default function SignInPage() {
-  const [passwordVisible, setPasswordVisible] = useState(false);
+  const { signIn, errors, fetchStatus } = useSignIn();
+  const navigate = useFinalizeNavigate("/");
+  const [factor, setFactor] = useState<SecondFactor | null>(null);
+  const [code, setCode] = useState("");
+  const [unsupported, setUnsupported] = useState(false);
+
+  if (!signIn) return null;
+
+  const pending = fetchStatus === "fetching";
+  const globalError = errorMessage(errors.global?.[0]);
+
+  async function startSecondFactor() {
+    if (!signIn) return;
+    const supported = signIn.supportedSecondFactors.map((f) => f.strategy);
+    if (supported.includes("totp")) {
+      setFactor("totp");
+    } else if (supported.includes("email_code")) {
+      const { error } = await signIn.mfa.sendEmailCode();
+      if (!error) setFactor("email_code");
+    } else if (supported.includes("phone_code")) {
+      const { error } = await signIn.mfa.sendPhoneCode();
+      if (!error) setFactor("phone_code");
+    } else {
+      setUnsupported(true);
+    }
+  }
+
+  async function handlePassword(formData: FormData) {
+    if (!signIn) return;
+    const { error } = await signIn.password({
+      identifier: String(formData.get("identifier") ?? ""),
+      password: String(formData.get("password") ?? ""),
+    });
+    if (error) return;
+
+    if (signIn.status === "complete") {
+      await signIn.finalize({ navigate });
+    } else if (
+      signIn.status === "needs_second_factor" ||
+      signIn.status === "needs_client_trust"
+    ) {
+      await startSecondFactor();
+    }
+  }
+
+  async function verifySecondFactor(value: string) {
+    if (!signIn || !factor) return;
+    const { error } =
+      factor === "totp"
+        ? await signIn.mfa.verifyTOTP({ code: value })
+        : factor === "email_code"
+          ? await signIn.mfa.verifyEmailCode({ code: value })
+          : await signIn.mfa.verifyPhoneCode({ code: value });
+    if (error) return;
+    if (signIn.status === "complete") await signIn.finalize({ navigate });
+  }
+
+  async function startOver() {
+    await signIn?.reset();
+    setFactor(null);
+    setUnsupported(false);
+    setCode("");
+  }
+
+  const awaitingSecondFactor =
+    signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust";
+
+  if (awaitingSecondFactor) {
+    return (
+      <AuthCard title="Verify it's you">
+        <ErrorText message={globalError} />
+        {factor ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              verifySecondFactor(code);
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-muted-foreground text-center">
+              {factor === "totp"
+                ? "Enter the code from your authenticator app."
+                : factor === "email_code"
+                  ? "Enter the code sent to your email address."
+                  : "Enter the code sent to your phone."}
+            </p>
+            <CodeInput value={code} onChange={setCode} onComplete={verifySecondFactor} />
+            <ErrorText message={errorMessage(errors.fields.code)} center />
+            <SubmitButton pending={pending}>Verify</SubmitButton>
+          </form>
+        ) : unsupported ? (
+          <p className="text-sm text-muted-foreground text-center">
+            This account needs a verification method this page doesn&apos;t support yet.
+          </p>
+        ) : (
+          <SubmitButton pending={pending} onClick={startSecondFactor}>
+            Continue verification
+          </SubmitButton>
+        )}
+        <p className="text-center text-sm text-muted-foreground">
+          <button
+            type="button"
+            onClick={startOver}
+            className="text-primary hover:text-primary/80 transition-colors"
+          >
+            Use a different account
+          </button>
+        </p>
+      </AuthCard>
+    );
+  }
 
   return (
-    <div className="flex items-center justify-center min-h-[70vh]">
-      <div className="w-full max-w-sm">
-        <SignIn.Root>
-          <SignIn.Step
-            name="start"
-            className="w-full space-y-6 rounded-xl bg-surface-container border border-border px-8 py-10 shadow-lg"
-          >
-            <header className="text-center">
-              <Logo className="w-10 h-10 mx-auto mb-4" />
-              <h1 className="text-xl font-black tracking-tight text-foreground uppercase">
-                Sign in to AnimeTrove
-              </h1>
-            </header>
+    <AuthCard title="Sign in to AnimeTrove">
+      <ErrorText message={globalError} />
+      <form action={handlePassword} className="space-y-6">
+        <div className="space-y-4">
+          <Field id="identifier" label="Username or Email" error={errors.fields.identifier}>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              required
+              autoComplete="username"
+              placeholder="Username or email"
+              className={inputClass}
+            />
+          </Field>
+          <Field id="password" label="Password" error={errors.fields.password}>
+            <PasswordInput id="password" name="password" autoComplete="current-password" />
+          </Field>
+        </div>
+        <SubmitButton pending={pending}>Sign In</SubmitButton>
+      </form>
 
-            <Clerk.GlobalError className="block text-sm text-destructive" />
-
-            <div className="space-y-4">
-              <Clerk.Field name="identifier" className="space-y-2">
-                <Clerk.Label className="text-sm font-medium text-muted-foreground">
-                  Username or Email
-                </Clerk.Label>
-                <Clerk.Input
-                  type="text"
-                  required
-                  placeholder="Username or email"
-                  className="w-full rounded-lg bg-surface-container-high text-foreground placeholder:text-muted-foreground/50 px-3.5 py-2 text-sm outline-none ring-1 ring-border hover:ring-outline focus:ring-primary transition-all"
-                />
-                <Clerk.FieldError className="block text-sm text-destructive" />
-              </Clerk.Field>
-
-              <Clerk.Field name="password" className="space-y-2">
-                <Clerk.Label className="text-sm font-medium text-muted-foreground">
-                  Password
-                </Clerk.Label>
-                <div className="relative">
-                  <Clerk.Input
-                    type={passwordVisible ? "text" : "password"}
-                    required
-                    placeholder="Password"
-                    className="w-full rounded-lg bg-surface-container-high text-foreground placeholder:text-muted-foreground/50 px-3.5 py-2 text-sm outline-none ring-1 ring-border hover:ring-outline focus:ring-primary transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPasswordVisible(!passwordVisible)}
-                    aria-label={passwordVisible ? "Hide password" : "Show password"}
-                    className="absolute top-2 right-3 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <Eye size={18} />
-                  </button>
-                </div>
-                <Clerk.FieldError className="block text-sm text-destructive" />
-              </Clerk.Field>
-            </div>
-
-            <SignIn.Action
-              submit
-              className="w-full rounded-lg bg-primary text-primary-foreground font-bold text-sm px-4 py-2 hover:bg-primary/80 transition-all duration-200 text-center"
-            >
-              Sign In
-            </SignIn.Action>
-
-            <p className="text-center text-sm text-muted-foreground">
-              <Link
-                href="/forgot-password"
-                className="text-primary hover:text-primary/80 transition-colors"
-              >
-                Forgot password?
-              </Link>
-            </p>
-            <p className="text-center text-sm text-muted-foreground">
-              No account?{" "}
-              <Link
-                href="/sign-up"
-                className="text-primary hover:text-primary/80 transition-colors font-medium"
-              >
-                Create one
-              </Link>
-            </p>
-          </SignIn.Step>
-        </SignIn.Root>
-      </div>
-    </div>
+      <p className="text-center text-sm text-muted-foreground">
+        <Link href="/forgot-password" className="text-primary hover:text-primary/80 transition-colors">
+          Forgot password?
+        </Link>
+      </p>
+      <p className="text-center text-sm text-muted-foreground">
+        No account?{" "}
+        <Link href="/sign-up" className="text-primary hover:text-primary/80 transition-colors font-medium">
+          Create one
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
