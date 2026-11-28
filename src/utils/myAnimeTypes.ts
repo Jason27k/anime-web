@@ -43,7 +43,6 @@ export interface StreamingEpisode {
 }
 
 export interface NextAiringEpisode {
-  id: number;
   airingAt: number;
   episode: number;
 }

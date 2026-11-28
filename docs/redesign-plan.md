@@ -1,0 +1,323 @@
+# Anime Trove — Schedule-First Redesign Plan
+
+_Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). Auth: Clerk 7._
+
+## Status
+
+| Phase | State |
+|---|---|
+| 1 — Own the data | **Code done, applied to the dev branch.** Waiting on a signed-in test (Clerk JWT → Neon) and the production rollout (see "Rolling out phase 1" below). |
+| 2–5 | Not started |
+
+### Rolling out phase 1
+1. Vercel → Settings → Environment Variables: add `CRON_SECRET` (any long random string).
+2. Neon `main` branch: confirm the `authenticated` role and `pg_session_jwt` extension exist (they do on `dev`, which was branched from `main`). No Neon auth provider is needed (see the RLS decision below).
+3. With `DATABASE_URL` pointed at `main`:
+   `node --env-file=.env.local scripts/apply-sql.mjs drizzle/0001_catalog_and_rls.sql && npm run db:grants`
+4. Deploy, then seed right away instead of waiting for 09:00 UTC: `npm run db:sync -- https://<your-domain>`
+5. Check `/calendar`, `/my-anime` (signed in), and an `/anime/<id>` page.
+
+### Decisions made in phase 1
+- **RLS option B** (proper), enforced in Postgres. `asUser(userId, db => query)` in `src/lib/db.ts` runs each list query in one transaction: `set_config('request.jwt.claims', {sub})`, `SET LOCAL ROLE authenticated`, then the query. `userId` comes from Clerk's server-side `auth()`. Policies live in `src/lib/schema.ts`; GRANTs in `scripts/rls-setup.sql`.
+  - We first tried passing the Clerk JWT to Neon (driver `authToken`). Neon returned `jwk not found` even with the Clerk JWKS added under Data API settings, and the token's `kid` did match. Neon has folded its JWT-RLS feature into the Data API, so providers added there don't seem to apply to driver connections. Dropped on 2026-11-28; no Neon auth provider config is needed now.
+- **Migrations:** `drizzle-kit generate` produces the SQL (kept in git), and `scripts/apply-sql.mjs` applies it in one transaction. The database has no `__drizzle_migrations` table (it was created with `push`), so `drizzle-kit migrate` isn't used.
+- **Kept `external_links` and `trailer`** on `anime` (cheap jsonb columns). Where to watch is useful for a schedule app.
+- **Redis is no longer used by list or catalog code.** Only `src/app/discover-actions.ts` (home and search, deleted in phase 2) still uses it.
+- **Detail pages for anime that aren't in the catalog return 404.** During phase 1, links from home and search to shows outside the schedule window hit this until phase 2 removes those pages.
+
+## Goals
+
+1. **Narrow the scope** to the weekly airing schedule, plus the user's own list.
+2. **Keep the site working when AniList is down.** No page view should call AniList directly.
+3. Leave room for an **Upcoming season** view and the **mobile app** later, without building them now.
+
+## Non-goals (for now)
+
+- Search, discovery, the home page carousels and genre browsing
+- Characters, staff, reviews, recommendations, rankings and stats on the detail page
+- Finishing or publishing the mobile app
+
+---
+
+## 1. Current state
+
+### What depends on AniList
+
+| Surface | Call | When AniList is down |
+|---|---|---|
+| `/calendar` | `fetchSchedule` (`src/app/actions.ts`) | Error page once the Redis entry expires (6h). The cache key includes "today 00:00", so a new day always starts with an empty cache. |
+| `/my-anime/*` | `fetchMyAnimeList` (no cache) | The `catch` returns `[]`, so the list **looks empty**. |
+| `/anime/[id]` | `fetchAniListAnime` (very large query) | Error page once the cache entry expires. |
+| `/`, `/search` | search, genres, today's schedule | Being removed. |
+| Images | `s4.anilist.co` CDN | Usually fine, because the Next image optimizer caches them. |
+
+### Other issues to fix along the way
+
+- **Timezone bug.** `getWeekRangeFromToday()` runs on the server (UTC on Vercel), but `AnimeCalendar` groups shows by day in the browser's timezone. Users west of UTC lose shows at the end of the week.
+- **Row-level security isn't actually enforced.** `getDb(token)` ignores the token and uses the `DATABASE_URL` owner connection, which bypasses RLS. Security currently depends entirely on the `WHERE user_id = …` clauses in the app. That's fine for now, but either remove the RLS pretense or wire it up properly (see §8).
+
+---
+
+## 2. Target architecture
+
+```
+                 ┌──────────────── once a day (Vercel Cron, Hobby) ───────────────┐
+                 ▼                                                                 │
+ /api/cron/sync-schedule ──▶ AniList GraphQL ──▶ upsert into Neon tables           │
+                                                   anime / airing_episode /        │
+                                                   sync_state                      │
+                                                          ▲                        │
+ Pages (/, /my-anime, /anime/[id]) ───── SQL only ────────┘                        │
+ /api/my-list/* (mobile) ──────────────── SQL only ───────┘                        │
+                                                                                   │
+ Optional, only if needed: a second trigger (GitHub Actions or a Cloudflare Worker)┘
+```
+
+**Rule:** only the sync job talks to AniList. If a sync fails, the site keeps serving the last good data and shows an "Updated X ago" indicator.
+
+---
+
+## 3. Database schema (Drizzle, `src/lib/schema.ts`)
+
+```ts
+anime
+  id            integer  PK          -- AniList media id
+  id_mal        integer  null
+  title_romaji  text
+  title_english text     null
+  title_native  text     null
+  cover_image   text                 -- extraLarge
+  cover_color   text     null
+  banner_image  text     null
+  description   text     null        -- HTML from AniList
+  format        text                 -- TV | ONA | ...
+  status        text                 -- RELEASING | FINISHED | NOT_YET_RELEASED ...
+  episodes      integer  null
+  duration      integer  null
+  genres        text[]
+  studio        text     null        -- main studio name
+  season        text     null
+  season_year   integer  null
+  popularity    integer
+  average_score integer  null
+  is_adult      boolean
+  start_date    date     null
+  end_date      date     null
+  synced_at     timestamptz
+
+airing_episode
+  anime_id      integer  FK -> anime.id
+  episode       integer
+  airing_at     timestamptz
+  PK (anime_id, episode)
+  INDEX (airing_at)
+
+sync_state (single row, id = 1)
+  last_success_at timestamptz null
+  last_attempt_at timestamptz null
+  last_error      text        null
+  episodes_synced integer     null
+```
+
+- `my_animes.anime_id` stays a plain integer. A foreign key isn't required, because older list entries may need backfilling first (see the sync step that backfills list anime).
+- Generate the migration with `npm run db:generate`, and apply it to a **Neon branch** first (see §7).
+
+---
+
+## 4. Sync job
+
+**Route:** `src/app/api/cron/sync-schedule/route.ts` (`GET`, which is what Vercel Cron sends).
+
+**Auth:** require `Authorization: Bearer ${CRON_SECRET}`. Vercel sends this automatically when the `CRON_SECRET` env var is set.
+
+**Steps:**
+
+1. Record `last_attempt_at`.
+2. **Schedule window:** from `now − 1 day` to `now + 14 days`. Page through `airingSchedules` (`perPage: 50`) with a small delay between pages to stay under AniList's rate limit (~30 requests/min while degraded, normally 90). Expect about 10–20 pages.
+3. Upsert every `media` into `anime`, and every schedule entry into `airing_episode`. Use batched `INSERT … ON CONFLICT DO UPDATE`.
+4. **Backfill list anime:** find `my_animes.anime_id` values with no `anime` row, **or** whose `anime.status = 'RELEASING'` and `synced_at` is older than 7 days. Fetch them via `Page(media(id_in: …))` in batches of 50 and upsert. This keeps finished or older shows in users' lists hydrated.
+5. **Prune** `airing_episode` rows older than about 30 days. Never delete `anime` rows.
+6. Record `last_success_at` and `episodes_synced`, and clear `last_error`.
+7. **On any error:** write `last_error` and return 500. **Don't roll back** data that was already upserted, because partial fresh data beats none.
+
+**Retries:** wrap the AniList fetch in 3 attempts with exponential backoff (2s, 8s, 20s). Respect `Retry-After` on 429 responses.
+
+**Timeout:** `export const maxDuration = 60`. Vercel rejected 300 on this Hobby project, so 60 is the maximum here. A normal run takes 13 to 20 seconds. The sync stops calling AniList after 45 seconds, saves what it has fetched, and records the run as partial in `sync_state.last_error`.
+
+**Manual trigger:** the same endpoint can be called with `curl -H "Authorization: Bearer $CRON_SECRET"` for local or dev seeding.
+
+### Scheduling on Vercel Hobby
+
+`vercel.json`:
+
+```json
+{ "crons": [{ "path": "/api/cron/sync-schedule", "schedule": "0 9 * * *" }] }
+```
+
+- Hobby allows **one run per day**, and the run can fire any time within the scheduled hour. That's acceptable because:
+  - The 14-day lookahead means a missed day (or even a week of AniList downtime) still leaves the schedule populated.
+  - Airing times rarely change after they're announced. Delays show up within 24 hours.
+- **If daily turns out to be too coarse** (for example, last-minute delays go unnoticed), add a second trigger. **Don't** move hosts just for this:
+  - **GitHub Actions** `schedule:` workflow that runs `curl` against the endpoint every 6h. Free, and no new platform.
+  - **Cloudflare Worker with a Cron Trigger** that calls the endpoint. Free tier, more precise timing. See §9.
+
+---
+
+## 5. Read path changes (`src/app/actions.ts` → split into modules)
+
+Split the 650-line `actions.ts` into:
+
+- `src/lib/anilist/` — the GraphQL client, queries and response mapping. Imported **only** by the sync job.
+- `src/lib/catalog.ts` — catalog reads: `getSchedule(from, to)`, `getAnime(id)`, `getUpcomingEpisodes(id)`, `getSyncState()`.
+- `src/app/actions.ts` — list mutations and server actions only (`addToMyList`, `removeFromMyList`, `updateAnimeProgress`, `getMyListEntry`).
+- `src/lib/my-list.ts` — `fetchMyList(status)` as **one join** of `my_animes ⋈ anime`, plus the next `airing_episode` from a lateral subquery. No external calls.
+
+**Caching:** catalog reads become cheap indexed queries. Use the Next 16 `"use cache"` directive with `cacheTag('catalog')` and `cacheLife('hours')` on catalog reads, and have the sync job call `revalidateTag('catalog')` at the end. (Read `node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md` and `04-functions/cacheTag.md` first, because the API differs from older Next versions.) **Upstash Redis can then be removed** (`src/lib/cache.ts`, `@upstash/redis`). The user-list cache entries go away too, since list queries are a single join.
+
+**Timezone fix:** the schedule page fetches `now − 1 day` to `now + 8 days` on the server, and the **client** groups shows into its own local "today plus 6 days". Delete `getWeekRangeFromToday` and `getTodayRange` from the server code.
+
+---
+
+## 6. App scope after the redesign
+
+### Routes
+
+| Route | Status | Notes |
+|---|---|---|
+| `/` | **New home = Schedule** | Moved from `/calendar` |
+| `/calendar` | Redirect → `/` | `redirects()` in `next.config.ts` (permanent) |
+| `/search` | Redirect → `/` | Then delete the route |
+| `/my-anime`, `/watching`, `/finished`, `/dropped` | Keep | Read from the local database |
+| `/anime/[id]` | **Keep, slimmed** | Local data only |
+| `/sign-in`, `/sign-up`, `/forgot-password`, `/oauth` | Keep | Unchanged |
+| `/api/my-list/*` | Keep | Cheap to keep, and the mobile app may come back (§10) |
+| `/api/cron/sync-schedule` | New | |
+
+### Schedule page (`/`)
+
+- **Header:** the week range and "All times in your timezone (America/…)". Add a small "Updated 3h ago" indicator from `sync_state`. If `last_success_at` is older than 48h, show a stale warning.
+- **Airing today:** shows ordered by time, with a live countdown (`formatTimeUntilAiring`) and an "aired" state for past episodes. For logged-in users, highlight shows from their list.
+- **Rest of the week:** the existing collapsible day sections.
+- **Filters** (client-side, saved in `localStorage`): *My list only*, *Format* (TV / ONA / all), *Hide low popularity* (replaces the hard-coded `MIN_MEMBERS = 2000`).
+- **Add to list** directly from each card through the existing `AnimeSheet`. Now that search is gone, this is the **main way to add shows**. The trade-off is accepted: users can only add shows while they're airing.
+
+### My anime (`/my-anime`)
+
+- The same tabs and stats, backed by the join.
+- Each watching entry shows the **next episode's air time** and "**N episodes behind**" (latest aired episode minus `my_animes.episode`).
+
+### Slim detail page (`/anime/[id]`)
+
+- Data comes from `getAnime(id)` plus `getUpcomingEpisodes(id)`.
+- Shows: banner, cover, titles, description, genres, studio, format/episodes/status, season, average score, the next few air dates, and the list status with add/update/remove.
+- If the anime isn't in the local database, show `notFound()`. Don't call AniList from the page.
+- Drop: characters, staff, reviews, recommendations, rankings, stats, external/streaming links, trailer. (External links could come back later as an extra column if wanted.)
+
+### Delete
+
+- **Routes:** `src/app/(home)/`, `src/app/search/`
+- **Components:** `HeroCarousel`, `AnimeHomeRows`, `AnimeRow`, `SearchFields`, `GenreComboBox`, and probably `AnimeDisplay`, `AnimeList`, `AnimeCardOverlay`. Grep for remaining imports before deleting.
+- **Actions/queries:** `animeSearch`, `fetchSearch`, `fetchGenres`, `fetchTodaySchedule`, `fetchWatchlistAiring`, `SEARCH_QUERY`, `GENRE_QUERY`, `ANIME_BY_ID_QUERY`
+- **Types:** trim `src/utils/anilistTypes.ts` down to what the sync mapper needs. Replace `myAnimeTypes.Anime` with the Drizzle-inferred `anime` row type.
+- **Dependencies:** after deleting search, re-check whether these are still used: `cmdk`, `@radix-ui/react-slider`, `@radix-ui/react-popover`, `@radix-ui/react-select`, `@radix-ui/react-scroll-area`, `@radix-ui/react-tabs`, `react-intersection-observer`, `@tanstack/react-query` (and the `Provider`), and `@upstash/redis`. Remove the matching `src/components/ui/*` files.
+
+---
+
+## 7. Neon plugin / MCP
+
+**Useful but optional.** Drizzle-kit already handles migrations. Where it helps:
+
+- **Branching:** create a `redesign` branch, point local `DATABASE_URL` at it, and run migrations and a first sync without touching production data. Merge by running the same migration on `main`.
+- **Inspection:** quickly check row counts and query plans (for example, that the `airing_at` index is used) without writing scripts.
+
+If you add it, use it for branch and inspection work. Keep schema changes going through `drizzle-kit generate` so migrations stay in git.
+
+---
+
+## 8. Security and env
+
+- **New env vars:** `CRON_SECRET` (Vercel, all environments).
+- **Removed env vars:** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (after phase 1 is done).
+- **Row-level security (decide during phase 1):**
+  - **Option A (simple):** acknowledge that the app uses the owner role. Delete `scripts/rls-setup.sql` and the unused token parameter in `getDb`, and rely on the app's `WHERE` clauses (this is today's actual behavior).
+  - **Option B (proper):** use Neon RLS with Clerk JWTs for `my_animes`, plus a public `SELECT` policy on `anime` and `airing_episode`. The cron writes with the owner connection.
+  - **Recommendation:** A now, B when the mobile app returns, because that's when a second client touches the database.
+- The proxy (`src/proxy.ts`) already runs Clerk on `/api/*`. The cron route must be reachable without a Clerk session: it's protected by `CRON_SECRET`, not by Clerk.
+
+---
+
+## 9. Hosting: should we move to Cloudflare?
+
+**Recommendation: stay on Vercel. Only add a Cloudflare Worker *as a trigger* if daily sync proves insufficient.**
+
+| | Vercel Hobby (stay) | Full move to Cloudflare (OpenNext) |
+|---|---|---|
+| Cron frequency | 1/day, hour-level precision | Any cron expression, free tier |
+| Next 16 support | Native, same day | Through the `@opennextjs/cloudflare` adapter, which can lag new Next releases. Some features (image optimization, certain caching behaviors) need extra setup or paid add-ons. |
+| Migration effort | None | Adapter config, Wrangler, env and secrets setup, image loader, re-verifying Clerk and Neon on the Workers runtime |
+| Analytics | `@vercel/analytics`, `speed-insights` | Replace with Cloudflare Web Analytics |
+
+Once the database holds a 14-day window, the site doesn't need frequent syncs to stay up. More frequent cron only improves how quickly delays and new shows appear. The cheapest way to get that is a small trigger:
+
+- **GitHub Actions** (preferred, nothing new to run): `.github/workflows/sync.yml` with `schedule: - cron: "0 */6 * * *"` that `curl`s the endpoint using a repo secret.
+- **Cloudflare Worker with a Cron Trigger** (about 15 lines): the same idea with more precise timing. Worth it if GitHub's scheduled runs prove unreliable, since they can be delayed under load.
+
+A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start hurting elsewhere (function duration, bandwidth, commercial use terms).
+
+---
+
+## 10. Mobile app (deferred)
+
+- **Keep** `/api/my-list`, `/api/my-list/[animeId]`, `/api/my-list/sync` as they are. They only touch `my_animes` and cost nothing to keep.
+- **When the mobile app resumes:**
+  - Add `GET /api/schedule?from=&to=` and `GET /api/anime/[id]` that return catalog rows, so the app stops calling AniList directly too.
+  - Have the sync endpoint return list entries joined with `anime` data.
+  - Do RLS option B (§8).
+
+---
+
+## 11. Phases
+
+### Phase 1 — Own the data (reliability; ship before the redesign)
+1. Neon branch for development.
+2. Add `anime`, `airing_episode`, `sync_state` to the schema. Generate the migration.
+3. `src/lib/anilist/` client with retry and backoff, plus a mapper to database rows.
+4. `/api/cron/sync-schedule` with `CRON_SECRET`, plus `vercel.json` cron (daily).
+5. `src/lib/catalog.ts` and `src/lib/my-list.ts`. Switch `/calendar`, `/my-anime/*`, `/anime/[id]` to read from the database.
+6. Run the sync manually against the branch, verify the pages, then apply the migration to production and deploy.
+7. Decide RLS option A or B.
+
+**Done when:** blocking `graphql.anilist.co` locally (for example, with a hosts entry) leaves every page working.
+
+### Phase 2 — Cut scope
+1. Move the schedule to `/`. Add redirects for `/calendar` and `/search`.
+2. Delete the home and search routes, their components, and the related actions and queries.
+3. Remove Redis and swap in `"use cache"` / `cacheTag` and `revalidateTag` from the sync job.
+4. Prune unused dependencies and `ui/*` files. Update the `Header` navigation.
+
+**Done when:** `npm run build` and `npm run lint` pass, and nothing in `src/` imports a deleted module.
+
+### Phase 3 — Schedule redesign
+1. Client-side local-day grouping (the timezone fix).
+2. "Airing today" section with countdowns.
+3. Filters saved in `localStorage`.
+4. "Updated X ago" and the stale-data banner.
+5. "Episodes behind" and next-air time on `/my-anime`.
+
+### Phase 4 — Slim detail page
+1. Rebuild `AnimeDetails` from the `anime` row plus upcoming episodes.
+2. `notFound()` for anime that aren't in the database.
+
+### Phase 5 — Later
+- **Upcoming season tab:** extend the sync to pull `Page(media(season, seasonYear, status: NOT_YET_RELEASED))` for the next season into the same `anime` table, then add a `/upcoming` route.
+- Optional more frequent trigger (GitHub Actions or a Cloudflare Worker).
+- Mobile app (§10).
+
+---
+
+## 12. Open decisions
+
+- [x] RLS: option B (proper RLS), done in phase 1.
+- [ ] Keep `@tanstack/react-query`? It's likely unnecessary once search and infinite scroll are gone.
+- [ ] Popularity threshold default (currently 2000), and whether to expose it as a slider or a simple toggle.
+- [ ] Sync time of day (default 09:00 UTC, after most JST late-night airings have been announced or confirmed).

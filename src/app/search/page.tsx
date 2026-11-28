@@ -1,4 +1,5 @@
-import { fetchGenres, fetchMyAnimeIds } from "@/app/actions";
+import { fetchGenres } from "@/app/discover-actions";
+import { fetchMyAnimeIds } from "@/app/actions";
 import SearchFields from "@/components/SearchFields";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";

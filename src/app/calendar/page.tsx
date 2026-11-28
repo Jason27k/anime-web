@@ -1,55 +1,25 @@
 import AnimeCalendar from "@/components/Calendar/AnimeCalendar";
-import { fetchMyAnimeIds, fetchSchedule } from "../actions";
-import { getWeekRangeFromToday } from "@/utils/date";
-import { CalendarQueryResponse } from "@/utils/anilistTypes";
+import { fetchMyAnimeIds } from "../actions";
+import { getWeekSchedule } from "@/lib/catalog";
 import { currentUser } from "@clerk/nextjs/server";
 
+const MIN_POPULARITY = 2000;
+
 const WeeklyCalendar = async () => {
-  const MIN_MEMBERS = 2000;
-  let page = 1;
-  const { startOfWeek, endOfWeek } = getWeekRangeFromToday();
-
-  const user = await currentUser();
-  let loggedIn = false;
-  if (user && user.id) {
-    loggedIn = true;
-  }
-
-  const ids = (await fetchMyAnimeIds()) || [];
-
-  let response: CalendarQueryResponse = await fetchSchedule(
-    startOfWeek,
-    endOfWeek,
-    page
-  );
-
-  let airingSchedules = response.data.Page.airingSchedules.filter(
-    (schedule) =>
-      schedule.media.popularity >= MIN_MEMBERS &&
-      (schedule.media.format === "TV" || schedule.media.format === "ONA") &&
-      schedule.media.type === "ANIME" &&
-      schedule.media.popularity >= MIN_MEMBERS
-  );
-
-  while (response.data.Page.pageInfo.hasNextPage) {
-    page++;
-    response = await fetchSchedule(startOfWeek, endOfWeek, page);
-    airingSchedules = airingSchedules.concat(
-      response.data.Page.airingSchedules.filter(
-        (schedule) =>
-          schedule.media.popularity >= MIN_MEMBERS &&
-          (schedule.media.format === "TV" || schedule.media.format === "ONA") &&
-          schedule.media.type === "ANIME" &&
-          schedule.media.popularity >= MIN_MEMBERS
-      )
-    );
-  }
+  const [user, ids, airingSchedules] = await Promise.all([
+    currentUser(),
+    fetchMyAnimeIds(),
+    getWeekSchedule({
+      minPopularity: MIN_POPULARITY,
+      formats: ["TV", "ONA"],
+    }),
+  ]);
 
   return (
     <div className="">
       <AnimeCalendar
         airingSchedules={airingSchedules}
-        loggedIn={loggedIn}
+        loggedIn={!!user?.id}
         ids={ids}
       />
     </div>

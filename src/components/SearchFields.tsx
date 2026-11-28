@@ -32,7 +32,7 @@ import { useRouter } from "next/navigation";
 import { usePathname, useSearchParams } from "next/navigation";
 import AnimeDisplay from "./AnimeDisplay";
 import { useInView } from "react-intersection-observer";
-import { fetchSearch, SearchQueryVariables } from "@/app/actions";
+import { fetchSearch, SearchQueryVariables } from "@/app/discover-actions";
 import { capitalize } from "@/utils/formatting";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowUpDown } from "lucide-react";

@@ -1,18 +1,18 @@
-import { fetchAniListAnime, getMyListEntry } from "@/app/actions";
+import { getMyListEntry } from "@/app/actions";
+import { getAnimeDetail } from "@/lib/catalog";
 import AnimeDetails from "@/components/AnimeDetails";
 import { currentUser } from "@clerk/nextjs/server";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AnimeDetailLoading from "./loading";
 
-export const maxDuration = 30;
-
 async function AnimeDetailsContent({ id }: { id: number }) {
-  const [animeResponse, user] = await Promise.all([
-    fetchAniListAnime(id),
-    currentUser(),
-  ]);
+  const [anime, user] = await Promise.all([getAnimeDetail(id), currentUser()]);
 
-  const anime = animeResponse.data.Media;
+  // Only anime the sync job has stored are viewable; never fall back to
+  // AniList from a page.
+  if (!anime) notFound();
+
   const loggedIn = !!user;
   const listEntry = loggedIn ? await getMyListEntry(id) : null;
 

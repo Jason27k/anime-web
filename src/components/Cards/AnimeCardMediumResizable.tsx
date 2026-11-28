@@ -2,11 +2,22 @@
 import { Star, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { AnimeCardData } from "@/utils/anilistTypes";
 import { convertUTCToLocal } from "@/utils/date";
 
+// Structural so both AniList-shaped (home/search) and catalog-shaped
+// (schedule) data fit.
+type CardAnime = {
+  id: number;
+  title: { english?: string | null; romaji?: string | null; native?: string | null };
+  coverImage: { extraLarge: string };
+  episodes?: number | null;
+  nextAiringEpisode?: { episode: number } | null;
+  averageScore?: number | null;
+  popularity?: number;
+};
+
 interface AnimeMediumResizableProps {
-  anime: AnimeCardData;
+  anime: CardAnime;
   className?: string;
   airing?: number;
 }
@@ -17,7 +28,7 @@ const AnimeMediumResizable = ({
   airing,
 }: AnimeMediumResizableProps) => {
   const image = anime.coverImage.extraLarge;
-  const title = anime.title.english ?? anime.title.romaji ?? anime.title.native;
+  const title = anime.title.english ?? anime.title.romaji ?? anime.title.native ?? "";
 
   let airingString = "";
   if (airing) {
