@@ -7,8 +7,9 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 | Phase | State |
 |---|---|
 | 1 — Own the data | **Deployed to production on 2026-11-28** (PR #4). The first sync was run manually, and the calendar loads from Postgres. |
-| 2 — Cut scope + Vercel Schedules | **Code done on `feat/phase-2-cut-scope` (2026-11-28), not deployed yet.** Left to do: deploy and confirm the `sync-schedule` Schedule runs (step 5), and fix the Preview `DATABASE_URL` (step 6). Both happen in the Vercel and Neon dashboards. |
-| 3–5 | Not started |
+| 2 — Cut scope + Vercel Schedules | **Deployed to production on 2026-11-28** (PR #5). The `sync-schedule` Vercel Schedule is running, and the Upstash env vars are deleted. |
+| 3 — Schedule redesign | Next, on `feat/phase-3-schedule-redesign`. See "Before starting phase 3" below. |
+| 4–5 | Not started |
 
 ### Rolling out phase 1
 1. Vercel → Settings → Environment Variables: add `CRON_SECRET` (any long random string).
@@ -34,6 +35,11 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 - **Header:** "Schedule" (`/`) and, when signed in, "My List". The empty list state links to the schedule instead of search. Genre chips on the detail page are plain text now.
 - **Pre-existing lint errors fixed** so `npm run lint` passes: `Provider` and `AnimeSheet`'s `useMediaQuery` now use `useSyncExternalStore` instead of calling setState in an effect.
 - **Not done in phase 2:** replacing `myAnimeTypes.Anime` with the Drizzle row type is left for phase 3, when `/my-anime` is reworked. `src/utils/anilistTypes.ts` was trimmed to the three UI types still in use.
+- **Auth checks in pages use `auth()`, not `currentUser()`.** `currentUser()` calls Clerk's Backend API on every render; `auth()` reads the session token locally. Use `currentUser()` only when a page needs profile fields (name, avatar), and expect it to fail in aborted dev renders (see the next point).
+- **`next dev` restarts renders on a `"use cache"` miss.** It abandons the first render, waits for the cache to fill, then renders again, aborting the first render's network calls with `AbortError: This operation was aborted`. That's expected in dev only. The list reads in `src/app/actions.ts` skip logging aborts (`logUnlessAborted`); new read helpers with a `try/catch` should do the same.
+- **`next build` now needs a working database.** Cache Components prerenders `/` at build time, which runs the schedule query. Every Vercel environment that builds (Production and Preview) needs a valid `DATABASE_URL`, or the build fails. Before this change, a bad URL built fine and only failed when a page loaded.
+- **Duplicate Vercel projects deleted.** The repo had been imported into Vercel three times in 2024 (`anime-web`, `anime-web-ecll`, `anime-web-h4u9`). The two extras held a stale `DATABASE_URL`, which caused the Preview "password authentication failed" errors. They were deleted on 2026-11-28; `anime-web` is the only project. This resolves phase 2 step 6, and previews use the `anime-web` Preview `DATABASE_URL`. A separate Neon branch for previews hasn't been set up; previews currently share whatever that variable points at.
+- **Changing `next.config.ts` restarts `next dev`.** Switching git branches while the dev server runs can make it load the wrong config (it did once with a branch whose config lacked `cacheComponents`, giving *"To use "use cache", please enable the feature flag"*). Fix: `touch next.config.ts`, or restart `npm run dev`.
 - **Known:** `/anime/<unknown id>` renders the not-found page but with HTTP 200, because `notFound()` runs inside `<Suspense>` after streaming has started. Fix in phase 4 by looking the anime up before the Suspense boundary.
 
 ## Goals
@@ -330,6 +336,14 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 **Done when:** `npm run build` and `npm run lint` pass, nothing in `src/` imports a deleted module, and the `sync-schedule` Schedule shows a successful run in its execution history.
 
 ### Phase 3 — Schedule redesign
+
+**Before starting phase 3:**
+- The local Neon dev branch (`.env.local`) was set to expire 2026-11-29 09:22. If it's gone, create a new branch from `main`, point `DATABASE_URL` at it, then run the migration, `npm run db:grants` and `npm run db:sync`.
+- **Current state of the schedule page,** checked 2026-11-28. Item 1 is mostly done already: the server sends a window from 36h back to 8 days ahead (`getWeekSchedule`), and `AnimeCalendar` buckets shows into the viewer's local days. What's left: `AnimeCalendar` calls `new Date()` during render, so the server (UTC) and browser can disagree on "today" and the day labels. Compute the days after mount, or render the day list client-only. A "My List Only" toggle already exists, but it isn't saved anywhere; fold it into item 3's saved filters. The popularity cutoff is still hard-coded (`MIN_POPULARITY = 2000` in `src/app/(home)/page.tsx`).
+- **For item 4,** `getSyncStatus()` in `src/lib/catalog.ts` already exists and is cached under the `catalog` tag; no page uses it yet.
+- **For item 5,** `fetchMyList` already returns the next episode and its air time per entry. Phase 3 is also when `myAnimeTypes.Anime` gets replaced by the Drizzle row type.
+
+**Items:**
 1. Client-side local-day grouping (the timezone fix).
 2. "Airing today" section with countdowns.
 3. Filters saved in `localStorage`.
