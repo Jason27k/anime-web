@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { Star, Plus, ExternalLinkIcon, ChevronDown, ChevronUp, Play, Users, CalendarClock } from "lucide-react";
 import { displayTitle, type AnimeDetail } from "@/lib/catalog-types";
-import Link from "next/link";
 import {
   Collapsible,
   CollapsibleContent,
@@ -219,13 +218,12 @@ export default function AnimeDetails({
                   <span className="block text-[10px] font-bold text-primary tracking-[0.15em] uppercase">Genres</span>
                   <div className="flex flex-wrap gap-1.5">
                     {anime.genres.map((genre) => (
-                      <Link
+                      <span
                         key={genre}
-                        href={`/search?genres=${genre}`}
-                        className="text-[11px] px-2 py-0.5 rounded bg-surface-container-high text-muted-foreground hover:text-primary transition-colors"
+                        className="text-[11px] px-2 py-0.5 rounded bg-surface-container-high text-muted-foreground"
                       >
                         {genre}
-                      </Link>
+                      </span>
                     ))}
                   </div>
                 </div>

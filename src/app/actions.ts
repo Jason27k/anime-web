@@ -18,13 +18,28 @@ async function getUserId(): Promise<string | null> {
   return userId ?? null;
 }
 
+/**
+ * A request aborted because its render was thrown away. In `next dev` with
+ * Cache Components, a "use cache" miss abandons the first render and restarts
+ * it once the cache is warm, aborting that render's in-flight queries. The
+ * result is discarded either way, so it isn't worth logging as a failure.
+ */
+function isAbort(error: unknown): boolean {
+  const e = error as { name?: string; sourceError?: { name?: string } } | null;
+  return e?.name === "AbortError" || e?.sourceError?.name === "AbortError";
+}
+
+function logUnlessAborted(message: string, error: unknown) {
+  if (!isAbort(error)) console.error(message, error);
+}
+
 function revalidateListPages(animeId?: number) {
   if (animeId !== undefined) revalidatePath(`/anime/${animeId}`);
   revalidatePath("/my-anime");
   revalidatePath("/my-anime/watching");
   revalidatePath("/my-anime/finished");
   revalidatePath("/my-anime/dropped");
-  revalidatePath("/calendar");
+  revalidatePath("/");
 }
 
 // ---- reads ----
@@ -41,7 +56,7 @@ export async function fetchMyAnimeIds(): Promise<number[]> {
     );
     return rows.map((r) => r.animeId);
   } catch (error) {
-    console.error("Failed to fetch my anime ids:", error);
+    logUnlessAborted("Failed to fetch my anime ids:", error);
     return [];
   }
 }
@@ -127,7 +142,7 @@ export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> 
       };
     });
   } catch (error) {
-    console.error("Failed to fetch my list:", error);
+    logUnlessAborted("Failed to fetch my list:", error);
     return [];
   }
 }
@@ -153,7 +168,7 @@ export async function fetchMyListStats(): Promise<MyListStats | null> {
     }
     return stats;
   } catch (error) {
-    console.error("Failed to fetch stats:", error);
+    logUnlessAborted("Failed to fetch stats:", error);
     return null;
   }
 }

@@ -6,8 +6,9 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 
 | Phase | State |
 |---|---|
-| 1 — Own the data | **Code done, applied to the dev branch.** Waiting on a signed-in test (Clerk JWT → Neon) and the production rollout (see "Rolling out phase 1" below). |
-| 2–5 | Not started |
+| 1 — Own the data | **Deployed to production on 2026-11-28** (PR #4). The first sync was run manually, and the calendar loads from Postgres. |
+| 2 — Cut scope + Vercel Schedules | **Code done on `feat/phase-2-cut-scope` (2026-11-28), not deployed yet.** Left to do: deploy and confirm the `sync-schedule` Schedule runs (step 5), and fix the Preview `DATABASE_URL` (step 6). Both happen in the Vercel and Neon dashboards. |
+| 3–5 | Not started |
 
 ### Rolling out phase 1
 1. Vercel → Settings → Environment Variables: add `CRON_SECRET` (any long random string).
@@ -24,6 +25,16 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 - **Kept `external_links` and `trailer`** on `anime` (cheap jsonb columns). Where to watch is useful for a schedule app.
 - **Redis is no longer used by list or catalog code.** Only `src/app/discover-actions.ts` (home and search, deleted in phase 2) still uses it.
 - **Detail pages for anime that aren't in the catalog return 404.** During phase 1, links from home and search to shows outside the schedule window hit this until phase 2 removes those pages.
+
+### Decisions made in phase 2
+- **Cache Components is on** (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`). It's required for `"use cache"`. The build passed with no other changes, because every page that reads request data already sits under a `loading.tsx` or `<Suspense>`.
+- **Catalog caching:** `getWeekSchedule`, `getAnimeDetail` and `getSyncStatus` in `src/lib/catalog.ts` use `"use cache"` + `cacheTag("catalog")` + `cacheLife("hours")`. `runSync()` calls `revalidateTag("catalog", { expire: 0 })` when it finishes, including after a failed run, since earlier steps may already have written data. `getWeekSchedule` computes its time window inside the cache entry; the window has a day of slack on each side, so an entry up to an hour old still covers the visible week.
+- **Redis removed** (`src/lib/cache.ts`, `@upstash/redis`). `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` can be deleted from Vercel.
+- **`@tanstack/react-query` removed** (open decision closed). Also removed: `cmdk`, `react-intersection-observer`, and the popover, select, scroll-area, tabs, switch and separator Radix packages and their `ui/*` files. `@radix-ui/react-collapsible` and `react-slider` stay (detail page and `AnimeSheet`).
+- **Header:** "Schedule" (`/`) and, when signed in, "My List". The empty list state links to the schedule instead of search. Genre chips on the detail page are plain text now.
+- **Pre-existing lint errors fixed** so `npm run lint` passes: `Provider` and `AnimeSheet`'s `useMediaQuery` now use `useSyncExternalStore` instead of calling setState in an effect.
+- **Not done in phase 2:** replacing `myAnimeTypes.Anime` with the Drizzle row type is left for phase 3, when `/my-anime` is reworked. `src/utils/anilistTypes.ts` was trimmed to the three UI types still in use.
+- **Known:** `/anime/<unknown id>` renders the not-found page but with HTTP 200, because `notFound()` runs inside `<Suspense>` after streaming has started. Fix in phase 4 by looking the anime up before the Suspense boundary.
 
 ## Goals
 
@@ -61,7 +72,7 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 ## 2. Target architecture
 
 ```
-                 ┌──────────────── once a day (Vercel Cron, Hobby) ───────────────┐
+                ┌───── every 6h (Vercel Schedules, Hobby; daily legacy cron until phase 2) ─────┐
                  ▼                                                                 │
  /api/cron/sync-schedule ──▶ AniList GraphQL ──▶ upsert into Neon tables           │
                                                    anime / airing_episode /        │
@@ -70,7 +81,8 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
  Pages (/, /my-anime, /anime/[id]) ───── SQL only ────────┘                        │
  /api/my-list/* (mobile) ──────────────── SQL only ───────┘                        │
                                                                                    │
- Optional, only if needed: a second trigger (GitHub Actions or a Cloudflare Worker)┘
+                                                                                   │
+ Manual runs: dashboard "Run Schedule" / `vercel schedules invoke` / db:sync ─────┘
 ```
 
 **Rule:** only the sync job talks to AniList. If a sync fails, the site keeps serving the last good data and shows an "Updated X ago" indicator.
@@ -148,18 +160,39 @@ sync_state (single row, id = 1)
 
 ### Scheduling on Vercel Hobby
 
-`vercel.json`:
+**Phase 1 (replaced in phase 2):** a legacy Vercel cron job in `vercel.json`:
 
 ```json
 { "crons": [{ "path": "/api/cron/sync-schedule", "schedule": "0 9 * * *" }] }
 ```
 
-- Hobby allows **one run per day**, and the run can fire any time within the scheduled hour. That's acceptable because:
-  - The 14-day lookahead means a missed day (or even a week of AniList downtime) still leaves the schedule populated.
-  - Airing times rarely change after they're announced. Delays show up within 24 hours.
-- **If daily turns out to be too coarse** (for example, last-minute delays go unnoticed), add a second trigger. **Don't** move hosts just for this:
-  - **GitHub Actions** `schedule:` workflow that runs `curl` against the endpoint every 6h. Free, and no new platform.
-  - **Cloudflare Worker with a Cron Trigger** that calls the endpoint. Free tier, more precise timing. See §9.
+Legacy cron jobs on Hobby run **once a day**, at any point within the scheduled hour. Vercel now labels them "Legacy": *"Cron Jobs are a legacy feature and will be migrated to Schedules in the future"* (no date given).
+
+**Phase 2: migrate to Vercel Schedules.** Source: [Migrate from Cron Jobs](https://vercel.com/docs/schedules/migrate-from-cron-jobs), plus the Schedules [overview](https://vercel.com/docs/schedules), [concepts](https://vercel.com/docs/schedules/concepts) and [limits](https://vercel.com/docs/schedules/limits) pages, read on 2026-11-28.
+
+- **It's a `vercel.json`-only change.** Replace `crons` with a `schedules` object keyed by name. Remove `crons` in the **same** commit; Vercel's docs say that if you keep both, the route runs twice for each occurrence.
+
+  ```json
+  {
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "schedules": {
+      "sync-schedule": {
+        "schedule": "0 */6 * * *",
+        "path": "/api/cron/sync-schedule",
+        "requestMethod": "GET"
+      }
+    }
+  }
+  ```
+
+- **No route changes.** Schedules default to `POST`, so `"requestMethod": "GET"` keeps the existing handler. Requests still carry `Authorization: Bearer <CRON_SECRET>`, `user-agent: vercel-cron/1.0` and `x-vercel-cron-schedule`, so the `CRON_SECRET` check keeps working. No package is needed for path targets.
+- **Hobby limits.** At most one run every **15 minutes**, with a fixed 15-minute jitter window (a run starts somewhere inside it). Up to 100 static schedules per deployment, and 5,000 runs per billing period counting manual runs. Every 6h is about 120 runs a month; even hourly (about 740) would fit.
+- **Better than daily.** Airing delays and newly announced episodes appear within hours instead of up to a day later. This removes the need for a GitHub Actions or Cloudflare trigger (§9). Each run makes about 8 to 12 AniList requests, well under its rate limit.
+- **No retries for path targets.** Vercel doesn't retry if the route errors or times out. That's fine here: the next run is 6h later, and the 14-day window covers gaps. Late runs are still delivered until the jitter window plus the run interval has passed.
+- **History and manual runs.** Each schedule has an execution history (dashboard and `vercel schedules` CLI). Run one manually with **Run Schedule** or `vercel schedules invoke sync-schedule`. Pause one with `vercel schedules disable sync-schedule`, with no redeploy needed.
+- **Preview.** Schedules exist per environment, and a new static schedule on a Preview branch starts **Inactive**. Leave preview schedules off until the Preview `DATABASE_URL` is fixed and the preview database has the migration.
+- **Rollout:** deploy to production. Schedules are created when the deployment becomes production, and the old cron job stops. Then confirm `sync-schedule` is listed under Schedules, click **Run Schedule** once, and check the execution history and `sync_state`.
+- **Not checked yet** (on the [handle-runs](https://vercel.com/docs/schedules/handle-runs) page): the names of the extra execution-ID and scheduled-time headers, and which `CRON_SECRET` is sent on Preview or rollbacks. Neither is needed for the migration.
 
 ---
 
@@ -248,19 +281,16 @@ If you add it, use it for branch and inspection work. Keep schema changes going 
 
 ## 9. Hosting: should we move to Cloudflare?
 
-**Recommendation: stay on Vercel. Only add a Cloudflare Worker *as a trigger* if daily sync proves insufficient.**
+**Recommendation: stay on Vercel.** Vercel Schedules (phase 2, §4) give sync runs every 15 minutes at the most on Hobby. That covers the one thing Cloudflare offered here.
 
 | | Vercel Hobby (stay) | Full move to Cloudflare (OpenNext) |
 |---|---|---|
-| Cron frequency | 1/day, hour-level precision | Any cron expression, free tier |
+| Sync frequency | Legacy cron: 1/day. **Schedules: as often as every 15 min**, with a 15-min jitter window | Any cron expression, free tier |
 | Next 16 support | Native, same day | Through the `@opennextjs/cloudflare` adapter, which can lag new Next releases. Some features (image optimization, certain caching behaviors) need extra setup or paid add-ons. |
 | Migration effort | None | Adapter config, Wrangler, env and secrets setup, image loader, re-verifying Clerk and Neon on the Workers runtime |
 | Analytics | `@vercel/analytics`, `speed-insights` | Replace with Cloudflare Web Analytics |
 
-Once the database holds a 14-day window, the site doesn't need frequent syncs to stay up. More frequent cron only improves how quickly delays and new shows appear. The cheapest way to get that is a small trigger:
-
-- **GitHub Actions** (preferred, nothing new to run): `.github/workflows/sync.yml` with `schedule: - cron: "0 */6 * * *"` that `curl`s the endpoint using a repo secret.
-- **Cloudflare Worker with a Cron Trigger** (about 15 lines): the same idea with more precise timing. Worth it if GitHub's scheduled runs prove unreliable, since they can be delayed under load.
+Once the database holds a 14-day window, the site doesn't need frequent syncs to stay up. More frequent syncs only make delays and new shows appear sooner. The plan uses a 6-hourly Vercel Schedule for that. GitHub Actions or a Cloudflare Worker cron trigger is only a fallback if Vercel Schedules turn out unreliable.
 
 A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start hurting elsewhere (function duration, bandwidth, commercial use terms).
 
@@ -294,8 +324,10 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 2. Delete the home and search routes, their components, and the related actions and queries.
 3. Remove Redis and swap in `"use cache"` / `cacheTag` and `revalidateTag` from the sync job.
 4. Prune unused dependencies and `ui/*` files. Update the `Header` navigation.
+5. **Move the sync from a legacy cron job to Vercel Schedules** (§4): swap `crons` for `schedules` in `vercel.json` (every 6h, `requestMethod: "GET"`), deploy, check the schedule appears, and run it once from the dashboard.
+6. **Fix the Preview `DATABASE_URL`** (password authentication fails on previews). Then decide whether previews get their own Neon branch with the migration applied and a preview schedule turned on.
 
-**Done when:** `npm run build` and `npm run lint` pass, and nothing in `src/` imports a deleted module.
+**Done when:** `npm run build` and `npm run lint` pass, nothing in `src/` imports a deleted module, and the `sync-schedule` Schedule shows a successful run in its execution history.
 
 ### Phase 3 — Schedule redesign
 1. Client-side local-day grouping (the timezone fix).
@@ -310,7 +342,6 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 
 ### Phase 5 — Later
 - **Upcoming season tab:** extend the sync to pull `Page(media(season, seasonYear, status: NOT_YET_RELEASED))` for the next season into the same `anime` table, then add a `/upcoming` route.
-- Optional more frequent trigger (GitHub Actions or a Cloudflare Worker).
 - Mobile app (§10).
 
 ---
@@ -318,6 +349,6 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 ## 12. Open decisions
 
 - [x] RLS: option B (proper RLS), done in phase 1.
-- [ ] Keep `@tanstack/react-query`? It's likely unnecessary once search and infinite scroll are gone.
+- [x] Keep `@tanstack/react-query`? No, removed in phase 2.
 - [ ] Popularity threshold default (currently 2000), and whether to expose it as a slider or a simple toggle.
-- [ ] Sync time of day (default 09:00 UTC, after most JST late-night airings have been announced or confirmed).
+- [ ] Sync frequency with Schedules: every 6h (`0 */6 * * *`) is proposed. Hourly also fits within Hobby's run allowance if faster delay updates are wanted.

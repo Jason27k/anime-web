@@ -1,83 +1,64 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-const LoadingPage = () => {
+export default function CalendarLoadingPage() {
   return (
-    <div className="flex flex-col gap-8">
-      {/* Hero carousel */}
-      <Skeleton className="w-full h-[420px] md:h-[500px] rounded-xl" />
-
-      {/* Seasonal Favorites — text left, 3 cards right */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-        <div className="lg:col-span-4 flex flex-col justify-center gap-3">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-full max-w-xs" />
-          <Skeleton className="h-4 w-3/4 max-w-xs" />
-          <Skeleton className="h-10 w-44 rounded-full mt-2" />
+    <div className="flex flex-col w-full">
+      {/* Hero Header */}
+      <header className="mb-16">
+        <div className="flex items-baseline gap-4 mb-2">
+          <Skeleton className="h-4 w-20" />
+          <div className="h-px flex-grow bg-gradient-to-r from-primary/30 to-transparent" />
         </div>
-        <div className="lg:col-span-8 grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-          {[...Array(2)].map((_, i) => (
-            <Skeleton key={i} className="aspect-[3/4] rounded-lg" />
-          ))}
-          <Skeleton className="aspect-[3/4] rounded-lg hidden md:block" />
-        </div>
-      </section>
+        <Skeleton className="h-16 md:h-24 w-3/4 mb-4 rounded-lg" />
+        <Skeleton className="h-5 w-72" />
+      </header>
 
-      <div className="flex flex-col gap-16">
-        {/* Top All Time row */}
-        <AnimeRowLoading />
-        {/* Most Popular row */}
-        <AnimeRowLoading />
-
-        {/* Upcoming — 3 cards left, text right */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-          <div className="lg:col-span-8 grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-            {[...Array(2)].map((_, i) => (
-              <Skeleton key={i} className="aspect-[3/4] rounded-lg" />
-            ))}
-            <Skeleton className="aspect-[3/4] rounded-lg hidden md:block" />
+      <div className="space-y-4">
+        {/* First day — expanded */}
+        <section className="mb-12">
+          <div className="flex items-center justify-between w-full mb-8 gap-2">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-9 w-36 sm:h-10 sm:w-48" />
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-4 w-24 hidden sm:block" />
+              <Skeleton className="h-5 w-5 rounded" />
+            </div>
           </div>
-          <div className="lg:col-span-4 flex flex-col justify-center gap-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-9 w-40" />
-            <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-4 w-full max-w-xs" />
-            <Skeleton className="h-4 w-3/4 max-w-xs" />
-            <Skeleton className="h-10 w-44 rounded-full mt-2" />
+          {/* Expanded card grid */}
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3 md:gap-5 xl:gap-8">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Skeleton className="w-full h-52 rounded-lg" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ))}
           </div>
         </section>
-      </div>
-    </div>
-  );
-};
 
-const AnimeRowLoading = () => {
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex justify-between items-end">
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-1 w-12 rounded-full" />
-        </div>
-        <Skeleton className="h-4 w-16" />
-      </div>
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-5 xl:gap-6">
-        {[...Array(5)].map((_, i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <Skeleton className="w-full h-52 rounded-lg" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-3 w-2/3" />
+        {/* Remaining 6 days — collapsed */}
+        {[...Array(6)].map((_, i) => (
+          <div
+            key={i}
+            className="flex items-center justify-between w-full p-3 sm:p-6 rounded-xl bg-surface-container-low gap-2"
+          >
+            <div className="flex items-center gap-3 sm:gap-6">
+              <Skeleton className="h-6 w-24 sm:h-7 sm:w-32" />
+              <div className="hidden sm:flex gap-1.5">
+                {[...Array(4)].map((_, j) => (
+                  <div key={j} className="w-1.5 h-1.5 rounded-full bg-primary/20" />
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-4 rounded" />
+            </div>
           </div>
         ))}
-        <div className="flex flex-col gap-2 md:hidden xl:flex">
-          <Skeleton className="w-full h-52 rounded-lg" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-3 w-2/3" />
-        </div>
       </div>
     </div>
   );
-};
-
-export default LoadingPage;
+}

@@ -2,7 +2,7 @@
 import React, { ReactNode } from "react";
 import { Button } from "./ui/button";
 import Link from "next/link";
-import { Calendar, Search } from "lucide-react";
+import { Calendar, List } from "lucide-react";
 import Logo from "./Logo";
 import { Show, SignInButton, SignUpButton, useUser } from "@clerk/nextjs";
 
@@ -25,13 +25,8 @@ const Header = ({ children }: { children: ReactNode }) => {
         {/* Mobile Nav */}
         <div className="md:hidden flex items-center gap-1">
           <Link
-            href="/search"
-            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 active:bg-white/10 transition-all duration-200"
-          >
-            <Search className="h-5 w-5" />
-          </Link>
-          <Link
-            href="/calendar"
+            href="/"
+            aria-label="Schedule"
             className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 active:bg-white/10 transition-all duration-200"
           >
             <Calendar className="h-5 w-5" />
@@ -58,19 +53,21 @@ const Header = ({ children }: { children: ReactNode }) => {
         {/* Desktop Nav */}
         <div className="items-center gap-1 hidden md:flex h-full">
           <Link
-            href="/search"
-            className="group flex items-center gap-2 px-4 py-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all duration-200 text-sm font-medium"
-          >
-            <Search className="h-4 w-4 group-hover:text-primary transition-colors duration-200" />
-            Search
-          </Link>
-          <Link
-            href="/calendar"
+            href="/"
             className="group flex items-center gap-2 px-4 py-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all duration-200 text-sm font-medium"
           >
             <Calendar className="h-4 w-4 group-hover:text-primary transition-colors duration-200" />
-            Calendar
+            Schedule
           </Link>
+          <Show when="signed-in">
+            <Link
+              href="/my-anime"
+              className="group flex items-center gap-2 px-4 py-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all duration-200 text-sm font-medium"
+            >
+              <List className="h-4 w-4 group-hover:text-primary transition-colors duration-200" />
+              My List
+            </Link>
+          </Show>
 
           <div className="w-px h-5 bg-outline-variant/30 mx-2" />
 
