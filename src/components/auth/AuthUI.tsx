@@ -121,9 +121,13 @@ export function CodeInput({
         onComplete={onComplete}
         autoComplete="one-time-code"
       >
-        <InputOTPGroup>
+        <InputOTPGroup className="gap-2">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <InputOTPSlot key={i} index={i} />
+            <InputOTPSlot
+              key={i}
+              index={i}
+              className="size-11 rounded-lg border border-border first:rounded-lg last:rounded-lg bg-surface-container-high text-base font-semibold text-foreground shadow-none ring-primary"
+            />
           ))}
         </InputOTPGroup>
       </InputOTP>
