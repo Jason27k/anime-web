@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import { cn } from "@/lib/utils";
 import Provider from "./Provider";
 import { ClerkProvider } from "@clerk/nextjs";
-import { dark } from "@clerk/themes";
+import { dark } from "@clerk/ui/themes";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
 import { Toaster } from "sonner";
@@ -29,15 +29,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider
-      appearance={{
-        baseTheme: dark,
-      }}
-    >
-      <html lang="en" className="dark">
-        <body
-          className={cn("bg-black h-screen overflow-x-hidden", robo.className)}
-        >
+    <html lang="en" className="dark">
+      <body
+        className={cn("bg-black h-screen overflow-x-hidden", robo.className)}
+      >
+        <ClerkProvider appearance={{ theme: dark }}>
           <Header>
             <Provider>{children}</Provider>
           </Header>
@@ -55,8 +51,8 @@ export default function RootLayout({
           />
           <SpeedInsights />
           <Analytics />
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }

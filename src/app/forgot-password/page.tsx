@@ -1,163 +1,126 @@
 "use client";
-import React, { useState } from "react";
-import { useAuth, useSignIn } from "@clerk/nextjs";
-import type { NextPage } from "next";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { useAuth, useSignIn } from "@clerk/nextjs";
 import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
-import { Eye } from "lucide-react";
-import Logo from "@/components/Logo";
+  AuthCard,
+  CodeInput,
+  ErrorText,
+  Field,
+  PasswordInput,
+  SubmitButton,
+  errorMessage,
+  inputClass,
+  useFinalizeNavigate,
+} from "@/components/auth/AuthUI";
 
-const inputClass =
-  "w-full rounded-lg bg-surface-container-high text-foreground placeholder:text-muted-foreground/50 px-3.5 py-2 text-sm outline-none ring-1 ring-border hover:ring-outline focus:ring-primary transition-all";
+type Step = "email" | "code" | "password";
 
-const ForgotPasswordPage: NextPage = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [successfulCreation, setSuccessfulCreation] = useState(false);
-  const [secondFactor, setSecondFactor] = useState(false);
-  const [error, setError] = useState("");
-  const [passwordVisible, setPasswordVisible] = useState(false);
-
+export default function ForgotPasswordPage() {
   const router = useRouter();
   const { isSignedIn } = useAuth();
-  const { isLoaded, signIn, setActive } = useSignIn();
+  const { signIn, errors, fetchStatus } = useSignIn();
+  const navigate = useFinalizeNavigate("/");
+  const [step, setStep] = useState<Step>("email");
+  const [code, setCode] = useState("");
 
-  if (!isLoaded) return null;
-  if (isSignedIn) router.push("/");
+  useEffect(() => {
+    if (isSignedIn) router.push("/");
+  }, [isSignedIn, router]);
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    await signIn
-      ?.create({ strategy: "reset_password_email_code", identifier: email })
-      .then(() => { setSuccessfulCreation(true); setError(""); })
-      .catch((err) => setError(err.errors[0].longMessage));
+  if (!signIn) return null;
+
+  const pending = fetchStatus === "fetching";
+  const globalError = errorMessage(errors.global?.[0]);
+
+  async function sendCode(formData: FormData) {
+    if (!signIn) return;
+    const { error: createError } = await signIn.create({
+      identifier: String(formData.get("email") ?? ""),
+    });
+    if (createError) return;
+    const { error } = await signIn.resetPasswordEmailCode.sendCode();
+    if (!error) setStep("code");
   }
 
-  async function reset(e: React.FormEvent) {
-    e.preventDefault();
-    await signIn
-      ?.attemptFirstFactor({ strategy: "reset_password_email_code", code, password })
-      .then((result) => {
-        if (result.status === "needs_second_factor") {
-          setSecondFactor(true);
-          setError("");
-        } else if (result.status === "complete") {
-          setActive({ session: result.createdSessionId });
-          setError("");
-        }
-      })
-      .catch((err) => setError(err.errors[0].longMessage));
+  async function verifyCode(value: string) {
+    if (!signIn) return;
+    const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code: value });
+    if (!error) setStep("password");
+  }
+
+  async function submitPassword(formData: FormData) {
+    if (!signIn) return;
+    const { error } = await signIn.resetPasswordEmailCode.submitPassword({
+      password: String(formData.get("password") ?? ""),
+    });
+    if (error) return;
+    if (signIn.status === "complete") await signIn.finalize({ navigate });
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[70vh]">
-      <div className="w-full max-w-sm">
-        <div className="w-full space-y-6 rounded-xl bg-surface-container border border-border px-8 py-10 shadow-lg">
-          <header className="text-center">
-            <div className="flex justify-center mb-4">
-              <Logo />
-            </div>
-            <h1 className="text-xl font-black tracking-tight text-foreground uppercase">
-              Forgot Password?
-            </h1>
-          </header>
+    <AuthCard title="Forgot Password?">
+      <ErrorText message={globalError} />
 
-          <form onSubmit={!successfulCreation ? create : reset} className="space-y-4">
-            {!successfulCreation && (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label htmlFor="email" className="text-sm font-medium text-muted-foreground">
-                    Email address
-                  </label>
-                  <input
-                    required
-                    type="email"
-                    placeholder="john@doe.com"
-                    className={inputClass}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                  {error && <p className="text-sm text-destructive">{error}</p>}
-                </div>
-                <button className="w-full rounded-lg bg-primary text-primary-foreground font-bold text-sm px-4 py-2 hover:bg-primary/80 transition-all duration-200">
-                  Send reset code
-                </button>
-              </div>
-            )}
+      {step === "email" && (
+        <form action={sendCode} className="space-y-4">
+          <Field id="email" label="Email address" error={errors.fields.identifier}>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="john@doe.com"
+              className={inputClass}
+            />
+          </Field>
+          <SubmitButton pending={pending}>Send reset code</SubmitButton>
+        </form>
+      )}
 
-            {successfulCreation && (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-muted-foreground">
-                    New password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={passwordVisible ? "text" : "password"}
-                      required
-                      placeholder="New password"
-                      className={inputClass}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPasswordVisible(!passwordVisible)}
-                      aria-label={passwordVisible ? "Hide password" : "Show password"}
-                      className="absolute top-2 right-3 text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <Eye size={18} />
-                    </button>
-                  </div>
-                  {error && <p className="text-sm text-destructive">{error}</p>}
-                </div>
+      {step === "code" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            verifyCode(code);
+          }}
+          className="space-y-4"
+        >
+          <p className="text-sm text-muted-foreground text-center">
+            Enter the reset code sent to your email address.
+          </p>
+          <CodeInput value={code} onChange={setCode} onComplete={verifyCode} />
+          <ErrorText message={errorMessage(errors.fields.code)} center />
+          <SubmitButton pending={pending}>Verify code</SubmitButton>
+        </form>
+      )}
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-muted-foreground">
-                    Reset code
-                  </label>
-                  <div className="flex justify-center">
-                    <InputOTP
-                      maxLength={6}
-                      pattern={REGEXP_ONLY_DIGITS}
-                      value={code}
-                      onChange={(e) => setCode(String(e))}
-                    >
-                      <InputOTPGroup>
-                        <InputOTPSlot index={0} />
-                        <InputOTPSlot index={1} />
-                        <InputOTPSlot index={2} />
-                        <InputOTPSlot index={3} />
-                        <InputOTPSlot index={4} />
-                        <InputOTPSlot index={5} />
-                      </InputOTPGroup>
-                    </InputOTP>
-                  </div>
-                  {error && <p className="text-sm text-destructive text-center">{error}</p>}
-                </div>
+      {step === "password" && signIn.status !== "needs_second_factor" && (
+        <form action={submitPassword} className="space-y-4">
+          <Field id="password" label="New password" error={errors.fields.password}>
+            <PasswordInput
+              id="password"
+              name="password"
+              placeholder="New password"
+              autoComplete="new-password"
+            />
+          </Field>
+          <SubmitButton pending={pending}>Reset password</SubmitButton>
+        </form>
+      )}
 
-                <button className="w-full rounded-lg bg-primary text-primary-foreground font-bold text-sm px-4 py-2 hover:bg-primary/80 transition-all duration-200">
-                  Reset password
-                </button>
-              </div>
-            )}
-
-            {secondFactor && (
-              <p className="text-sm text-muted-foreground text-center">
-                2FA is required but not supported in this flow.
-              </p>
-            )}
-          </form>
-        </div>
-      </div>
-    </div>
+      {signIn.status === "needs_second_factor" && (
+        <p className="text-sm text-muted-foreground text-center">
+          Your password was reset. This account uses two-factor authentication, so{" "}
+          <Link href="/sign-in" className="text-primary hover:text-primary/80">
+            continue to verification
+          </Link>{" "}
+          to finish signing in.
+        </p>
+      )}
+    </AuthCard>
   );
-};
-
-export default ForgotPasswordPage;
+}
