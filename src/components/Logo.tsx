@@ -1,9 +1,10 @@
 interface LogoProps {
   className?: string;
+  "aria-hidden"?: boolean;
 }
 
-const Logo = ({ className = "w-10 h-10" }: LogoProps) => (
-  <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" className={className}>
+const Logo = ({ className = "w-10 h-10", "aria-hidden": ariaHidden }: LogoProps) => (
+  <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden={ariaHidden}>
     <rect width="32" height="32" rx="7" fill="#101418"/>
     <rect x="9.5" y="12" width="3" height="17" fill="#ffb778"/>
     <rect x="19.5" y="12" width="3" height="17" fill="#ffb778"/>

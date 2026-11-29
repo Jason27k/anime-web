@@ -48,7 +48,7 @@ export default function MyAnimeListLoading() {
         </aside>
 
         {/* Main content skeleton */}
-        <main className="flex-1 min-w-0 space-y-8">
+        <div className="flex-1 min-w-0 space-y-8">
           {/* Tab nav */}
           <div className="flex items-center gap-6 md:gap-8 border-b border-border">
             {[
@@ -80,7 +80,7 @@ export default function MyAnimeListLoading() {
               <AnimeCardSkeleton key={i} />
             ))}
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

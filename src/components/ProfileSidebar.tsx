@@ -2,6 +2,7 @@
 
 import { useUser, useClerk } from "@clerk/nextjs";
 import { LogOut, KeyRound } from "lucide-react";
+import { sizedAvatar } from "@/lib/utils";
 
 interface ProfileSidebarProps {
   stats?: {
@@ -22,7 +23,7 @@ export default function ProfileSidebar({ stats }: ProfileSidebarProps) {
       <section className="bg-surface-container p-6 rounded-xl border border-outline-variant/10">
         <div className="flex items-center gap-4 mb-6">
           <img
-            src={user?.imageUrl}
+            src={sizedAvatar(user?.imageUrl, 64)}
             alt={user?.fullName || "User"}
             className="w-16 h-16 rounded-full object-cover"
           />
