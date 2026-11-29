@@ -3,21 +3,29 @@ import { useState } from "react";
 import type { ScheduleItem } from "@/lib/catalog-types";
 import { ChevronRight, ChevronDown } from "lucide-react";
 import { AnimeMediumFormatted } from "../AnimeMediumFormatted";
+import { useListFilter } from "./ScheduleContext";
 
 interface AnimeDayProps {
   day: string;
   dateLabel: string;
   defaultExpanded: boolean;
   airingSchedules: ScheduleItem[];
+  /** Zone for air times; omit to use the browser's (client-only renders). */
+  timeZone?: string;
+  /** Load the first covers eagerly (above the fold on first paint). */
+  priority?: boolean;
 }
 
 const AnimeDay = ({
   day,
   dateLabel,
   defaultExpanded,
-  airingSchedules,
+  airingSchedules: allSchedules,
+  timeZone,
+  priority,
 }: AnimeDayProps) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const airingSchedules = useListFilter(allSchedules);
   const dotCount = Math.min(airingSchedules.length, 8);
 
   if (expanded) {
@@ -47,6 +55,8 @@ const AnimeDay = ({
         </button>
         <AnimeMediumFormatted
           airingSchedules={airingSchedules}
+          timeZone={timeZone}
+          priority={priority}
         />
       </section>
     );

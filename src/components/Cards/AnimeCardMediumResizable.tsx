@@ -2,7 +2,7 @@
 import { Star, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { convertUTCToLocal } from "@/utils/date";
+import { formatAiringTime } from "@/utils/timezone";
 
 // Structural so both list-shaped and catalog-shaped
 // (schedule) data fit.
@@ -20,24 +20,23 @@ interface AnimeMediumResizableProps {
   anime: CardAnime;
   className?: string;
   airing?: number;
+  /** Zone for the air time; omit to use the browser's. */
+  timeZone?: string;
+  /** Above the fold: load the cover right away instead of lazily. */
+  eager?: boolean;
 }
 
 const AnimeMediumResizable = ({
   anime,
   className,
   airing,
+  timeZone,
+  eager = false,
 }: AnimeMediumResizableProps) => {
   const image = anime.coverImage.extraLarge;
   const title = anime.title.english ?? anime.title.romaji ?? anime.title.native ?? "";
 
-  let airingString = "";
-  if (airing) {
-    const date = convertUTCToLocal(airing);
-    airingString = date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "numeric",
-    });
-  }
+  const airingString = airing ? formatAiringTime(airing, timeZone) : "";
 
   const score =
     anime.averageScore === null || !anime.averageScore
@@ -54,7 +53,8 @@ const AnimeMediumResizable = ({
         <img
           src={image}
           alt={title}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : "auto"}
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />

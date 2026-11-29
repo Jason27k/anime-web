@@ -73,25 +73,21 @@ export async function getSchedule(
   }));
 }
 
-const HOUR_MS = 60 * 60 * 1000;
-
 /**
- * Schedule for "the viewer's local today + 6 days". The server doesn't know
- * the viewer's timezone, so this returns a window wide enough to cover it
- * anywhere (UTC-12 … UTC+14); the client buckets into local days.
+ * Episodes airing in [fromSec, toSec). Callers pass local-day boundaries (or
+ * hour-aligned windows), so the cache key space stays small.
  */
-export async function getWeekSchedule(filters?: ScheduleFilters) {
+export async function getScheduleRange(
+  fromSec: number,
+  toSec: number,
+  filters?: ScheduleFilters
+): Promise<ScheduleItem[]> {
   "use cache";
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
-  // Frozen with the cache entry (≤1h old). The window has a day of slack on
-  // both sides, so that doesn't drop anything from the visible week.
-  const now = Date.now();
-  return getSchedule(
-    new Date(now - 36 * HOUR_MS),
-    new Date(now + 8 * 24 * HOUR_MS),
-    filters
-  );
+  const rows = await getSchedule(new Date(fromSec * 1000), new Date(toSec * 1000), filters);
+  // getSchedule's upper bound is inclusive; day buckets are half-open.
+  return rows.filter((s) => s.airingAt < toSec);
 }
 
 export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
