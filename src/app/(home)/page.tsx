@@ -1,29 +1,64 @@
-import AnimeCalendar from "@/components/Calendar/AnimeCalendar";
-import { fetchMyAnimeIds } from "../actions";
-import { getWeekSchedule } from "@/lib/catalog";
+import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
+import { fetchMyAnimeIds } from "../actions";
+import {
+  MyListToggle,
+  ScheduleProvider,
+  type ListState,
+} from "@/components/Calendar/ScheduleContext";
+import { RestOfWeek, TodaySchedule } from "@/components/Calendar/ScheduleDays";
+import { DayRowsSkeleton, TodaySkeleton } from "@/components/Calendar/ScheduleSkeletons";
+import TimezoneSync from "@/components/Calendar/TimezoneSync";
 
-const MIN_POPULARITY = 2000;
+async function getListState(): Promise<ListState> {
+  try {
+    const { userId } = await auth();
+    if (!userId) return { loggedIn: false, ids: [] };
+    return { loggedIn: true, ids: await fetchMyAnimeIds() };
+  } catch {
+    return { loggedIn: false, ids: [] };
+  }
+}
 
-const WeeklyCalendar = async () => {
-  const [{ userId }, ids, airingSchedules] = await Promise.all([
-    auth(),
-    fetchMyAnimeIds(),
-    getWeekSchedule({
-      minPopularity: MIN_POPULARITY,
-      formats: ["TV", "ONA"],
-    }),
-  ]);
+// Nothing here awaits, so the header and skeletons are the prerendered
+// static shell. Three holes stream in independently: today (small, first),
+// the rest of the week, and the user's list (only the toggle waits on it).
+export default function SchedulePage() {
+  const listPromise = getListState();
 
   return (
-    <div className="">
-      <AnimeCalendar
-        airingSchedules={airingSchedules}
-        loggedIn={!!userId}
-        ids={ids}
-      />
-    </div>
-  );
-};
+    <ScheduleProvider listPromise={listPromise}>
+      <TimezoneSync />
+      <div className="flex flex-col w-full">
+        <header className="mb-16">
+          <div className="flex items-baseline gap-4 mb-2">
+            <span className="text-primary text-sm font-bold tracking-[0.2em] uppercase">
+              Schedule
+            </span>
+            <div className="h-px flex-grow bg-gradient-to-r from-primary/30 to-transparent" />
+          </div>
+          <h1 className="text-6xl md:text-8xl font-black tracking-tighter text-foreground mb-4">
+            WEEKLY PREMIERES
+          </h1>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <p className="text-muted-foreground max-w-xl text-lg leading-relaxed">
+              All times are displayed in your local timezone.
+            </p>
+            <Suspense fallback={null}>
+              <MyListToggle />
+            </Suspense>
+          </div>
+        </header>
 
-export default WeeklyCalendar;
+        <div className="space-y-4">
+          <Suspense fallback={<TodaySkeleton />}>
+            <TodaySchedule />
+          </Suspense>
+          <Suspense fallback={<DayRowsSkeleton />}>
+            <RestOfWeek />
+          </Suspense>
+        </div>
+      </div>
+    </ScheduleProvider>
+  );
+}
