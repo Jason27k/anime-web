@@ -73,21 +73,45 @@ export async function getSchedule(
   }));
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The schedule page's filters. */
+const SCHEDULE_FILTERS: ScheduleFilters = { minPopularity: 2000, formats: ["TV", "ONA"] };
+
+/** Oldest an `getUpcomingSchedule` result can be when served (its `expire`). */
+const UPCOMING_MAX_AGE_MS = 3 * HOUR_MS;
+
 /**
- * Episodes airing in [fromSec, toSec). Callers pass local-day boundaries (or
- * hour-aligned windows), so the cache key space stays small.
+ * Everything the schedule page can show, for any viewer timezone: today
+ * (which lies within now ± 25h anywhere, DST included) and the six days
+ * after it.
+ *
+ * Deliberately takes no arguments. The page calls it while prerendering its
+ * static shell, and on Vercel only values computed during prerendering are
+ * reused by later requests ("use cache" entries computed at request time
+ * live in one serverless instance's memory and are mostly misses, which sent
+ * each cold instance to Neon, often while Neon was suspended). Request-time
+ * code filters this result to the viewer's days instead of querying.
+ *
+ * The window is frozen when computed; its slack covers a result up to
+ * UPCOMING_MAX_AGE_MS old.
  */
-export async function getScheduleRange(
-  fromSec: number,
-  toSec: number,
-  filters?: ScheduleFilters
-): Promise<ScheduleItem[]> {
+export async function getUpcomingSchedule(): Promise<ScheduleItem[]> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
-  const rows = await getSchedule(new Date(fromSec * 1000), new Date(toSec * 1000), filters);
-  // getSchedule's upper bound is inclusive; day buckets are half-open.
-  return rows.filter((s) => s.airingAt < toSec);
+  // stale ≥ 5 minutes keeps it in the static shell.
+  cacheLife({ stale: 300, revalidate: HOUR_MS / 1000, expire: UPCOMING_MAX_AGE_MS / 1000 });
+  const now = Date.now();
+  return getSchedule(
+    new Date(now - 26 * HOUR_MS),
+    new Date(now + 7 * 24 * HOUR_MS + 2 * HOUR_MS + UPCOMING_MAX_AGE_MS),
+    SCHEDULE_FILTERS
+  );
+}
+
+/** `items` airing in [fromSec, toSec). */
+export function inRange<T extends { airingAt: number }>(items: T[], fromSec: number, toSec: number): T[] {
+  return items.filter((s) => s.airingAt >= fromSec && s.airingAt < toSec);
 }
 
 export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
