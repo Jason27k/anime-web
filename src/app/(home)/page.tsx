@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { fetchMyAnimeIds } from "../actions";
+import { getUpcomingSchedule } from "@/lib/catalog";
 import {
   MyListToggle,
   ScheduleProvider,
@@ -25,6 +26,10 @@ async function getListState(): Promise<ListState> {
 // the rest of the week, and the user's list (only the toggle waits on it).
 export default function SchedulePage() {
   const listPromise = getListState();
+  // Started here, outside the cookie-dependent holes, so it resolves during
+  // the static prerender and requests reuse that result instead of querying
+  // the database (see getUpcomingSchedule).
+  const schedule = getUpcomingSchedule();
 
   return (
     <ScheduleProvider listPromise={listPromise}>
@@ -52,10 +57,10 @@ export default function SchedulePage() {
 
         <div className="space-y-4">
           <Suspense fallback={<TodaySkeleton />}>
-            <TodaySchedule />
+            <TodaySchedule schedule={schedule} />
           </Suspense>
           <Suspense fallback={<DayRowsSkeleton />}>
-            <RestOfWeek />
+            <RestOfWeek schedule={schedule} />
           </Suspense>
         </div>
       </div>
