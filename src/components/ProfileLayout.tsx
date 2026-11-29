@@ -29,7 +29,7 @@ export default function ProfileLayout({ children, stats }: ProfileLayoutProps) {
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0">{children}</main>
+        <div className="flex-1 min-w-0">{children}</div>
       </div>
     </div>
   );

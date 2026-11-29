@@ -2,6 +2,8 @@
 import { Star, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import Image from "next/image";
+import { useState } from "react";
 import { formatAiringTime } from "@/utils/timezone";
 
 // Structural so both list-shaped and catalog-shaped
@@ -15,6 +17,13 @@ type CardAnime = {
   averageScore?: number | null;
   popularity?: number;
 };
+
+// Column width at each grid breakpoint (see AnimeMediumFormatted): 1, 2, 3,
+// 5, 4, 6, then 7 columns, capped by the 1750px container. Picks one of the
+// widths in next.config.ts `images`.
+const COVER_SIZES =
+  "(max-width: 359px) 100vw, (max-width: 599px) 50vw, (max-width: 767px) 34vw, " +
+  "(max-width: 899px) 20vw, (max-width: 1279px) 25vw, (max-width: 1535px) 17vw, 250px";
 
 interface AnimeMediumResizableProps {
   anime: CardAnime;
@@ -34,6 +43,9 @@ const AnimeMediumResizable = ({
   eager = false,
 }: AnimeMediumResizableProps) => {
   const image = anime.coverImage.extraLarge;
+  // If the optimizer fails (e.g. Vercel's monthly limit returns 402), fall
+  // back to AniList's original file rather than showing a broken cover.
+  const [optimizeFailed, setOptimizeFailed] = useState(false);
   const title = anime.title.english ?? anime.title.romaji ?? anime.title.native ?? "";
 
   const airingString = airing ? formatAiringTime(airing, timeZone) : "";
@@ -50,12 +62,16 @@ const AnimeMediumResizable = ({
       className={cn(className, "flex flex-col group cursor-pointer w-full min-w-0")}
     >
       <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-container-low mb-3 transition-transform duration-500 hover:scale-[1.03] shadow-lg hover:shadow-primary/10">
-        <img
+        <Image
           src={image}
           alt={title}
+          fill
+          sizes={COVER_SIZES}
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : "auto"}
-          className="w-full h-full object-cover"
+          unoptimized={optimizeFailed}
+          onError={() => setOptimizeFailed(true)}
+          className="object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
         {airingString && (

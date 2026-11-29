@@ -4,6 +4,7 @@ import { Button } from "./ui/button";
 import Link from "next/link";
 import { Calendar, List } from "lucide-react";
 import Logo from "./Logo";
+import { sizedAvatar } from "@/lib/utils";
 import { Show, SignInButton, SignUpButton, useUser } from "@clerk/nextjs";
 
 const Header = ({ children }: { children: ReactNode }) => {
@@ -15,8 +16,8 @@ const Header = ({ children }: { children: ReactNode }) => {
         <div className="max-w-[1750px] mx-auto flex flex-row items-center justify-between px-5 lg:px-10 xl:px-17 2xl:px-24 h-full">
 
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-3 group">
-          <Logo className="w-8 h-8 shrink-0 -translate-y-1" />
+        <Link href="/" aria-label="AnimeTrove home" className="flex items-center gap-3 group">
+          <Logo className="w-8 h-8 shrink-0 -translate-y-1" aria-hidden />
           <span className="text-xl font-black tracking-tighter text-foreground hidden md:block group-hover:text-primary transition-colors duration-200 uppercase">
             AnimeTrove
           </span>
@@ -34,7 +35,7 @@ const Header = ({ children }: { children: ReactNode }) => {
           <Show when="signed-in">
             <Link href="/my-anime" className="ml-1 p-0.5 rounded-full ring-1 ring-transparent hover:ring-primary transition-all duration-200">
               <img
-                src={user?.imageUrl}
+                src={sizedAvatar(user?.imageUrl, 32)}
                 alt={user?.fullName || "Profile"}
                 className="h-8 w-8 rounded-full object-cover"
               />
@@ -93,7 +94,7 @@ const Header = ({ children }: { children: ReactNode }) => {
               className="p-0.5 rounded-full ring-1 ring-transparent hover:ring-primary transition-all duration-200"
             >
               <img
-                src={user?.imageUrl}
+                src={sizedAvatar(user?.imageUrl, 32)}
                 alt={user?.fullName || "Profile"}
                 className="h-8 w-8 rounded-full object-cover"
               />
@@ -103,9 +104,9 @@ const Header = ({ children }: { children: ReactNode }) => {
         </div>
       </nav>
 
-      <div className="max-w-[1750px] mx-auto px-5 pt-6 pb-10 lg:px-10 xl:px-17 2xl:px-24 relative">
+      <main className="max-w-[1750px] mx-auto px-5 pt-6 pb-10 lg:px-10 xl:px-17 2xl:px-24 relative">
         {children}
-      </div>
+      </main>
     </div>
   );
 };
