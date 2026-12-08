@@ -20,20 +20,41 @@ let idsUntil = 0;
 let pending: Promise<void> | null = null;
 
 /**
+ * Where to fetch /api/catalog-ids from. In production, always the production
+ * domain: requests can also arrive on the deployment's own URL
+ * (anime-<hash>-….vercel.app), which Vercel Deployment Protection redirects
+ * to an HTML login page. Elsewhere (previews, local) the request's origin;
+ * on protected previews that fetch fails and the page decides instead.
+ */
+function idsOrigin(requestOrigin: string): string {
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return process.env.VERCEL_ENV === "production" && prod ? `https://${prod}` : requestOrigin;
+}
+
+/**
  * The catalog's ids, from the prerendered /api/catalog-ids (served by the
  * CDN, not the database), kept in this instance's memory for IDS_TTL_MS.
  * Null if they can't be fetched; callers then let the page decide.
  */
-async function catalogIds(origin: string): Promise<Set<number> | null> {
+async function catalogIds(requestOrigin: string): Promise<Set<number> | null> {
   if (Date.now() < idsUntil) return ids;
   pending ??= (async () => {
+    const url = new URL("/api/catalog-ids", idsOrigin(requestOrigin));
     try {
-      const res = await fetch(new URL("/api/catalog-ids", origin));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      ids = new Set((await res.json()) as number[]);
+      // Never follow redirects: a redirect here means a login or error page.
+      const res = await fetch(url, { redirect: "manual" });
+      const type = res.headers.get("content-type") ?? "";
+      if (!res.ok || !type.includes("application/json")) {
+        throw new Error(`HTTP ${res.status} (${type || "no content-type"})`);
+      }
+      const body: unknown = await res.json();
+      if (!Array.isArray(body) || !body.every(Number.isInteger)) {
+        throw new Error("response is not an array of ids");
+      }
+      ids = new Set(body as number[]);
       idsUntil = Date.now() + IDS_TTL_MS;
     } catch (err) {
-      console.error("catalog ids fetch failed:", err);
+      console.error(`catalog ids fetch failed (${url}):`, err);
       ids = null;
       idsUntil = Date.now() + RETRY_AFTER_FAILURE_MS;
     } finally {
