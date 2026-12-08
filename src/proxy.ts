@@ -1,6 +1,71 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 
-export default clerkMiddleware();
+const clerk = clerkMiddleware();
+
+// ---- unknown anime ids ----
+//
+// Google still crawls /anime/<id> URLs from the old all-of-AniList site,
+// about once a minute. Answering them here, before Next renders anything,
+// means they cost no database query (each kept Neon's compute awake) and no
+// ISR write (each rendered 404 would be cached per id, ~4-6 of Vercel
+// Hobby's 200K monthly write units).
+
+const ANIME_PATH = /^\/anime\/(\d+)\/?$/;
+const IDS_TTL_MS = 10 * 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
+
+let ids: Set<number> | null = null;
+let idsUntil = 0;
+let pending: Promise<void> | null = null;
+
+/**
+ * The catalog's ids, from the prerendered /api/catalog-ids (served by the
+ * CDN, not the database), kept in this instance's memory for IDS_TTL_MS.
+ * Null if they can't be fetched; callers then let the page decide.
+ */
+async function catalogIds(origin: string): Promise<Set<number> | null> {
+  if (Date.now() < idsUntil) return ids;
+  pending ??= (async () => {
+    try {
+      const res = await fetch(new URL("/api/catalog-ids", origin));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      ids = new Set((await res.json()) as number[]);
+      idsUntil = Date.now() + IDS_TTL_MS;
+    } catch (err) {
+      console.error("catalog ids fetch failed:", err);
+      ids = null;
+      idsUntil = Date.now() + RETRY_AFTER_FAILURE_MS;
+    } finally {
+      pending = null;
+    }
+  })();
+  await pending;
+  return ids;
+}
+
+const NOT_FOUND_HTML = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anime not found | AnimeTrove</title></head>
+<body style="font-family:system-ui,sans-serif;background:#0e0e10;color:#e5e1e6;display:grid;place-items:center;min-height:100vh;margin:0">
+<main style="text-align:center"><h1>Anime not found</h1>
+<p>AnimeTrove now covers this week's airing schedule.</p>
+<p><a href="/" style="color:#c4b5fd">See the schedule</a></p></main></body></html>`;
+
+export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+  const match = ANIME_PATH.exec(request.nextUrl.pathname);
+  if (match) {
+    const known = await catalogIds(request.nextUrl.origin);
+    if (known && !known.has(Number(match[1]))) {
+      return new Response(NOT_FOUND_HTML, {
+        status: 404,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+  }
+  return clerk(request, event);
+}
 
 export const config = {
   matcher: [
