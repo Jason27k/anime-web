@@ -90,9 +90,12 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    // Always run for API routes
-    "/(api|trpc)(.*)",
+    // Skip Next.js internals and all static files, unless found in search params.
+    // Also skip /api/catalog-ids: the proxy fetches it itself (no auth
+    // needed), and running the proxy again for that fetch is a wasted
+    // invocation, often a cold start.
+    "/((?!_next|api/catalog-ids|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Always run for API routes, except /api/catalog-ids
+    "/(api(?!/catalog-ids)|trpc)(.*)",
   ],
 };
