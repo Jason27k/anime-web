@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
+import { connection } from "next/server";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { asUser } from "@/lib/db";
@@ -19,14 +20,34 @@ async function getUserId(): Promise<string | null> {
 }
 
 /**
+ * getUserId() for list reads: first waits for a real request.
+ *
+ * With Partial Prefetching, a <Link> prefetches the route's App Shell, which
+ * renders session UI (anything after `auth()`, which reads cookies). Without
+ * this, that render started the list query and then cancelled it when the
+ * shell was done, so each prefetch by a signed-in user logged
+ * HANGING_PROMISE_REJECTION and could wake Neon for nothing. `connection()`
+ * keeps the query out of prerenders and prefetches; it runs on navigation.
+ */
+async function getUserIdForRead(): Promise<string | null> {
+  await connection();
+  return getUserId();
+}
+
+/**
  * A request aborted because its render was thrown away. In `next dev` with
  * Cache Components, a "use cache" miss abandons the first render and restarts
- * it once the cache is warm, aborting that render's in-flight queries. The
- * result is discarded either way, so it isn't worth logging as a failure.
+ * it once the cache is warm, aborting that render's in-flight queries. A
+ * prerender that finishes first rejects its pending fetches with the digest
+ * HANGING_PROMISE_REJECTION. The result is discarded either way, so it isn't
+ * worth logging as a failure.
  */
 function isAbort(error: unknown): boolean {
-  const e = error as { name?: string; sourceError?: { name?: string } } | null;
-  return e?.name === "AbortError" || e?.sourceError?.name === "AbortError";
+  type E = { name?: string; digest?: string };
+  const e = error as (E & { sourceError?: E }) | null;
+  return [e, e?.sourceError].some(
+    (x) => x?.name === "AbortError" || x?.digest === "HANGING_PROMISE_REJECTION"
+  );
 }
 
 function logUnlessAborted(message: string, error: unknown) {
@@ -45,7 +66,7 @@ function revalidateListPages(animeId?: number) {
 // ---- reads ----
 
 export async function fetchMyAnimeIds(): Promise<number[]> {
-  const userId = await getUserId();
+  const userId = await getUserIdForRead();
   if (!userId) return [];
   try {
     const rows = await asUser(userId, (db) =>
@@ -62,7 +83,7 @@ export async function fetchMyAnimeIds(): Promise<number[]> {
 }
 
 export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> {
-  const userId = await getUserId();
+  const userId = await getUserIdForRead();
   if (!userId) return [];
 
   try {
@@ -148,7 +169,7 @@ export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> 
 }
 
 export async function fetchMyListStats(): Promise<MyListStats | null> {
-  const userId = await getUserId();
+  const userId = await getUserIdForRead();
   if (!userId) return null;
   try {
     const result = await asUser(userId, (db) =>
@@ -174,7 +195,7 @@ export async function fetchMyListStats(): Promise<MyListStats | null> {
 }
 
 export async function getMyListEntry(animeId: number): Promise<MyListEntry | null> {
-  const userId = await getUserId();
+  const userId = await getUserIdForRead();
   if (!userId) return null;
   try {
     const [r] = await asUser(userId, (db) =>
