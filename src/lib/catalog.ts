@@ -114,6 +114,31 @@ export function inRange<T extends { airingAt: number }>(items: T[], fromSec: num
   return items.filter((s) => s.airingAt >= fromSec && s.airingAt < toSec);
 }
 
+/**
+ * Every anime id the catalog holds. A few thousand integers at most.
+ *
+ * Detail pages check this before anything else so that URLs for anime we
+ * don't have 404 without a per-id query. Google still crawls `/anime/<id>`
+ * URLs from the old all-of-AniList site, roughly once a minute, and a query
+ * per crawl kept Neon's compute from ever suspending.
+ *
+ * "use cache: remote" so the entry is shared across serverless instances
+ * instead of refetched by each cold one. The sync job's tag revalidation
+ * refreshes it when ids are added, so the long cacheLife only matters if
+ * syncs stop.
+ */
+async function getCatalogIds(): Promise<number[]> {
+  "use cache: remote";
+  cacheTag(CATALOG_TAG);
+  cacheLife("days");
+  const rows = await ownerDb.select({ id: anime.id }).from(anime);
+  return rows.map((r) => r.id);
+}
+
+export async function isCatalogAnime(id: number): Promise<boolean> {
+  return (await getCatalogIds()).includes(id);
+}
+
 export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
   "use cache";
   cacheTag(CATALOG_TAG);
