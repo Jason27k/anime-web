@@ -52,7 +52,7 @@ export const myAnimes = pgTable(
       read: authUid(t.userId),
       modify: authUid(t.userId),
     }).filter((p): p is PgPolicy => p !== undefined),
-  ]
+  ],
 );
 
 export type ExternalLink = {
@@ -81,7 +81,10 @@ export const anime = pgTable(
     status: text("status"),
     episodes: integer("episodes"),
     duration: integer("duration"),
-    genres: text("genres").array().notNull().default(sql`'{}'::text[]`),
+    genres: text("genres")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     studio: text("studio"),
     season: text("season"),
     seasonYear: integer("season_year"),
@@ -105,7 +108,7 @@ export const anime = pgTable(
       to: [authenticatedRole, anonymousRole],
       using: sql`true`,
     }),
-  ]
+  ],
 );
 
 export const airingEpisode = pgTable(
@@ -125,7 +128,7 @@ export const airingEpisode = pgTable(
       to: [authenticatedRole, anonymousRole],
       using: sql`true`,
     }),
-  ]
+  ],
 );
 
 export const syncState = pgTable("sync_state", {

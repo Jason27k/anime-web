@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     console.error("Schedule sync failed:", err);
     return Response.json(
       { ok: false, error: (err as Error).message },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

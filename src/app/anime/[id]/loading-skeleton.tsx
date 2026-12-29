@@ -21,7 +21,6 @@ export default function AnimeDetailLoading() {
 
       {/* ── Main Content Grid ── */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-24 -mt-8">
-
         {/* Sidebar */}
         <aside className="lg:col-span-3 space-y-6">
           <Skeleton className="aspect-[2/3] rounded-xl w-full" />
@@ -45,7 +44,6 @@ export default function AnimeDetailLoading() {
 
         {/* Main Column */}
         <div className="lg:col-span-9 space-y-16">
-
           {/* Synopsis */}
           <section>
             <div className="flex items-center gap-3 mb-6">
@@ -54,7 +52,10 @@ export default function AnimeDetailLoading() {
             </div>
             <div className="bg-surface-container-low p-8 rounded-2xl space-y-3">
               {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} className={`h-4 ${i === 4 ? "w-3/4" : "w-full"}`} />
+                <Skeleton
+                  key={i}
+                  className={`h-4 ${i === 4 ? "w-3/4" : "w-full"}`}
+                />
               ))}
             </div>
           </section>
@@ -67,7 +68,10 @@ export default function AnimeDetailLoading() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="flex items-center justify-between bg-surface-container-low p-4 rounded-xl">
+                <div
+                  key={i}
+                  className="flex items-center justify-between bg-surface-container-low p-4 rounded-xl"
+                >
                   <div className="flex items-center gap-4">
                     <Skeleton className="w-14 h-14 rounded-full shrink-0" />
                     <div className="space-y-1.5">
@@ -92,7 +96,10 @@ export default function AnimeDetailLoading() {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {[...Array(8)].map((_, i) => (
-                <div key={i} className="bg-surface-container-low p-5 rounded-xl flex flex-col items-center gap-2">
+                <div
+                  key={i}
+                  className="bg-surface-container-low p-5 rounded-xl flex flex-col items-center gap-2"
+                >
                   <Skeleton className="w-16 h-16 rounded-full" />
                   <Skeleton className="h-3 w-16" />
                   <Skeleton className="h-4 w-24" />

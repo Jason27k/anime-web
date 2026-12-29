@@ -28,7 +28,7 @@ export type ScheduleFilters = {
 export async function getSchedule(
   from: Date,
   to: Date,
-  { minPopularity = 0, formats, includeAdult = false }: ScheduleFilters = {}
+  { minPopularity = 0, formats, includeAdult = false }: ScheduleFilters = {},
 ): Promise<ScheduleItem[]> {
   const rows = await ownerDb
     .select({
@@ -52,8 +52,8 @@ export async function getSchedule(
         lte(airingEpisode.airingAt, to),
         gte(anime.popularity, minPopularity),
         formats?.length ? inArray(anime.format, formats) : undefined,
-        includeAdult ? undefined : not(anime.isAdult)
-      )
+        includeAdult ? undefined : not(anime.isAdult),
+      ),
     )
     .orderBy(asc(airingEpisode.airingAt));
 
@@ -62,7 +62,11 @@ export async function getSchedule(
     airingAt: toUnix(r.airingAt),
     media: {
       id: r.id,
-      title: { romaji: r.titleRomaji, english: r.titleEnglish, native: r.titleNative },
+      title: {
+        romaji: r.titleRomaji,
+        english: r.titleEnglish,
+        native: r.titleNative,
+      },
       coverImage: { extraLarge: r.coverImage },
       episodes: r.episodes,
       averageScore: r.averageScore,
@@ -76,7 +80,10 @@ export async function getSchedule(
 const HOUR_MS = 60 * 60 * 1000;
 
 /** The schedule page's filters. */
-const SCHEDULE_FILTERS: ScheduleFilters = { minPopularity: 2000, formats: ["TV", "ONA"] };
+const SCHEDULE_FILTERS: ScheduleFilters = {
+  minPopularity: 2000,
+  formats: ["TV", "ONA"],
+};
 
 /** Oldest an `getUpcomingSchedule` result can be when served (its `expire`). */
 const UPCOMING_MAX_AGE_MS = 3 * HOUR_MS;
@@ -100,17 +107,25 @@ export async function getUpcomingSchedule(): Promise<ScheduleItem[]> {
   "use cache";
   cacheTag(CATALOG_TAG);
   // stale ≥ 5 minutes keeps it in the static shell.
-  cacheLife({ stale: 300, revalidate: HOUR_MS / 1000, expire: UPCOMING_MAX_AGE_MS / 1000 });
+  cacheLife({
+    stale: 300,
+    revalidate: HOUR_MS / 1000,
+    expire: UPCOMING_MAX_AGE_MS / 1000,
+  });
   const now = Date.now();
   return getSchedule(
     new Date(now - 26 * HOUR_MS),
     new Date(now + 7 * 24 * HOUR_MS + 2 * HOUR_MS + UPCOMING_MAX_AGE_MS),
-    SCHEDULE_FILTERS
+    SCHEDULE_FILTERS,
   );
 }
 
 /** `items` airing in [fromSec, toSec). */
-export function inRange<T extends { airingAt: number }>(items: T[], fromSec: number, toSec: number): T[] {
+export function inRange<T extends { airingAt: number }>(
+  items: T[],
+  fromSec: number,
+  toSec: number,
+): T[] {
   return items.filter((s) => s.airingAt >= fromSec && s.airingAt < toSec);
 }
 
@@ -148,9 +163,17 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetail | null> {
   if (!row) return null;
 
   const upcoming = await ownerDb
-    .select({ episode: airingEpisode.episode, airingAt: airingEpisode.airingAt })
+    .select({
+      episode: airingEpisode.episode,
+      airingAt: airingEpisode.airingAt,
+    })
     .from(airingEpisode)
-    .where(and(eq(airingEpisode.animeId, id), gt(airingEpisode.airingAt, new Date())))
+    .where(
+      and(
+        eq(airingEpisode.animeId, id),
+        gt(airingEpisode.airingAt, new Date()),
+      ),
+    )
     .orderBy(asc(airingEpisode.airingAt))
     .limit(5);
 
@@ -173,7 +196,10 @@ export async function getSyncStatus(): Promise<SyncStatus> {
   cacheLife("hours");
   try {
     const [row] = await ownerDb
-      .select({ lastSuccessAt: syncState.lastSuccessAt, lastError: syncState.lastError })
+      .select({
+        lastSuccessAt: syncState.lastSuccessAt,
+        lastError: syncState.lastError,
+      })
       .from(syncState)
       .where(eq(syncState.id, 1));
     return {

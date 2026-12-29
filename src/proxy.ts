@@ -36,7 +36,9 @@ function notFound() {
  */
 function idsOrigin(requestOrigin: string): string {
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return process.env.VERCEL_ENV === "production" && prod ? `https://${prod}` : requestOrigin;
+  return process.env.VERCEL_ENV === "production" && prod
+    ? `https://${prod}`
+    : requestOrigin;
 }
 
 /**
@@ -82,7 +84,10 @@ const NOT_FOUND_HTML = `<!DOCTYPE html>
 <p>AnimeTrove now covers this week's airing schedule.</p>
 <p><a href="/" style="color:#c4b5fd">See the schedule</a></p></main></body></html>`;
 
-export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+export default async function proxy(
+  request: NextRequest,
+  event: NextFetchEvent,
+) {
   const match = ANIME_PATH.exec(request.nextUrl.pathname);
   if (match) {
     const id = match[1];

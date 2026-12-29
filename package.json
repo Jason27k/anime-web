@@ -13,7 +13,9 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:grants": "node --env-file=.env.local scripts/apply-sql.mjs scripts/rls-setup.sql",
-    "db:sync": "node --env-file=.env.local scripts/run-sync.mjs"
+    "db:sync": "node --env-file=.env.local scripts/run-sync.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.10",
@@ -58,6 +60,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.3.0",
+    "prettier": "3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

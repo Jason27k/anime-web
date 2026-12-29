@@ -32,10 +32,22 @@ export default async function Page({
     return <div>Page not found</div>;
   }
 
-  const paged = myList.slice(pageNumber * PER_PAGE, (pageNumber + 1) * PER_PAGE);
+  const paged = myList.slice(
+    pageNumber * PER_PAGE,
+    (pageNumber + 1) * PER_PAGE,
+  );
 
   const animeInfoList: AnimeInfo[] = paged.flatMap((e) =>
-    e.anime ? [{ id: e.animeId, status: e.status, episode: e.episode, anime: e.anime }] : []
+    e.anime
+      ? [
+          {
+            id: e.animeId,
+            status: e.status,
+            episode: e.episode,
+            anime: e.anime,
+          },
+        ]
+      : [],
   );
 
   return (
@@ -47,10 +59,14 @@ export default async function Page({
           <div className="flex justify-center items-center gap-4 pt-4">
             {pageNumber > 0 ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/my-anime/finished?page=${pageNumber - 1}`}>Previous</Link>
+                <Link href={`/my-anime/finished?page=${pageNumber - 1}`}>
+                  Previous
+                </Link>
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled>Previous</Button>
+              <Button variant="outline" size="sm" disabled>
+                Previous
+              </Button>
             )}
 
             <span className="text-foreground text-sm">
@@ -59,10 +75,14 @@ export default async function Page({
 
             {pageNumber + 1 < pageCount ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/my-anime/finished?page=${pageNumber + 1}`}>Next</Link>
+                <Link href={`/my-anime/finished?page=${pageNumber + 1}`}>
+                  Next
+                </Link>
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled>Next</Button>
+              <Button variant="outline" size="sm" disabled>
+                Next
+              </Button>
             )}
           </div>
         )}

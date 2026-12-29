@@ -69,25 +69,33 @@ export default function ProfileSidebar({ stats }: ProfileSidebarProps) {
           </h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-surface-container p-4 rounded-lg border border-outline-variant/10">
-              <span className="block text-2xl font-black text-primary">{stats.watching}</span>
+              <span className="block text-2xl font-black text-primary">
+                {stats.watching}
+              </span>
               <span className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">
                 Watching
               </span>
             </div>
             <div className="bg-surface-container p-4 rounded-lg border border-outline-variant/10">
-              <span className="block text-2xl font-black text-foreground">{stats.completed}</span>
+              <span className="block text-2xl font-black text-foreground">
+                {stats.completed}
+              </span>
               <span className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">
                 Completed
               </span>
             </div>
             <div className="bg-surface-container p-4 rounded-lg border border-outline-variant/10">
-              <span className="block text-2xl font-black text-foreground">{stats.dropped}</span>
+              <span className="block text-2xl font-black text-foreground">
+                {stats.dropped}
+              </span>
               <span className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">
                 Dropped
               </span>
             </div>
             <div className="bg-surface-container p-4 rounded-lg border border-outline-variant/10">
-              <span className="block text-2xl font-black text-foreground">{stats.total}</span>
+              <span className="block text-2xl font-black text-foreground">
+                {stats.total}
+              </span>
               <span className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">
                 Total
               </span>

@@ -22,7 +22,11 @@ export default function ClientBucketedDays({
   skip: number;
   count: number;
 }) {
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   // Read once on the client; unused during SSR.
   const [now] = useState(() => Date.now());
 
@@ -38,7 +42,9 @@ export default function ClientBucketedDays({
       dateLabel={day.dateLabel}
       defaultExpanded={skip === 0}
       priority={skip === 0}
-      airingSchedules={items.filter((s) => s.airingAt >= day.start && s.airingAt < day.end)}
+      airingSchedules={items.filter(
+        (s) => s.airingAt >= day.start && s.airingAt < day.end,
+      )}
     />
   ));
   return skip === 0 ? rows : <div className="space-y-4">{rows}</div>;

@@ -34,7 +34,8 @@ export function ScheduleProvider({
 
 function useSchedule() {
   const ctx = use(ScheduleContext);
-  if (!ctx) throw new Error("useSchedule must be used inside <ScheduleProvider>");
+  if (!ctx)
+    throw new Error("useSchedule must be used inside <ScheduleProvider>");
   return ctx;
 }
 

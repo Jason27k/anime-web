@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, useCallback, useSyncExternalStore, useTransition } from "react";
+import {
+  useState,
+  useCallback,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import {
   Sheet,
   SheetContent,
@@ -60,12 +65,12 @@ function useMediaQuery(query: string): boolean {
       media.addEventListener("change", onChange);
       return () => media.removeEventListener("change", onChange);
     },
-    [query]
+    [query],
   );
   return useSyncExternalStore(
     subscribe,
     () => window.matchMedia(query).matches,
-    () => false
+    () => false,
   );
 }
 
@@ -86,7 +91,9 @@ export default function AnimeSheet({
   const isEditMode = isInList || currentStatus !== undefined;
 
   const [episode, setEpisode] = useState(currentEpisode || 1);
-  const [status, setStatus] = useState<AnimeStatus>(currentStatus || "WATCHING");
+  const [status, setStatus] = useState<AnimeStatus>(
+    currentStatus || "WATCHING",
+  );
   const [isPending, startTransition] = useTransition();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -153,12 +160,21 @@ export default function AnimeSheet({
         }
       } else {
         // Add new entry
-        const statusMap: Record<AnimeStatus, "watching" | "completed" | "dropped"> = {
+        const statusMap: Record<
+          AnimeStatus,
+          "watching" | "completed" | "dropped"
+        > = {
           WATCHING: "watching",
           COMPLETED: "completed",
           DROPPED: "dropped",
         };
-        const result = await addToMyList(animeId, statusMap[status], totalEpisodes, true, episode);
+        const result = await addToMyList(
+          animeId,
+          statusMap[status],
+          totalEpisodes,
+          true,
+          episode,
+        );
         if (result.success) {
           onOpenChange(false);
           onSuccess?.("added");

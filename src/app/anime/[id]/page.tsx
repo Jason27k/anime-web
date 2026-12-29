@@ -1,5 +1,9 @@
 import { getMyListEntry } from "@/app/actions";
-import { getAnimeDetail, getUpcomingSchedule, isCatalogAnime } from "@/lib/catalog";
+import {
+  getAnimeDetail,
+  getUpcomingSchedule,
+  isCatalogAnime,
+} from "@/lib/catalog";
 import AnimeDetails from "@/components/AnimeDetails";
 import { auth } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
@@ -35,7 +39,11 @@ async function AnimeDetailsContent({ id }: { id: number }) {
       anime={anime}
       loggedIn={loggedIn}
       liked={listEntry !== null}
-      listEntry={listEntry ? { status: listEntry.status, episode: listEntry.episode } : null}
+      listEntry={
+        listEntry
+          ? { status: listEntry.status, episode: listEntry.episode }
+          : null
+      }
     />
   );
 }

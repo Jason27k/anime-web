@@ -42,10 +42,22 @@ export default async function Page({
     );
   }
 
-  const paged = myList.slice(pageNumber * PER_PAGE, (pageNumber + 1) * PER_PAGE);
+  const paged = myList.slice(
+    pageNumber * PER_PAGE,
+    (pageNumber + 1) * PER_PAGE,
+  );
 
   const animeInfoList: AnimeInfo[] = paged.flatMap((e) =>
-    e.anime ? [{ id: e.animeId, status: e.status, episode: e.episode, anime: e.anime }] : []
+    e.anime
+      ? [
+          {
+            id: e.animeId,
+            status: e.status,
+            episode: e.episode,
+            anime: e.anime,
+          },
+        ]
+      : [],
   );
 
   return (
@@ -60,7 +72,9 @@ export default async function Page({
                 <Link href={`/my-anime?page=${pageNumber - 1}`}>Previous</Link>
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled>Previous</Button>
+              <Button variant="outline" size="sm" disabled>
+                Previous
+              </Button>
             )}
 
             <span className="text-foreground text-sm">
@@ -72,7 +86,9 @@ export default async function Page({
                 <Link href={`/my-anime?page=${pageNumber + 1}`}>Next</Link>
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled>Next</Button>
+              <Button variant="outline" size="sm" disabled>
+                Next
+              </Button>
             )}
           </div>
         )}

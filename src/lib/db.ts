@@ -32,11 +32,13 @@ type Db = typeof ownerDb;
  */
 export async function asUser<T extends BatchItem<"pg">>(
   userId: string,
-  build: (db: Db) => T
+  build: (db: Db) => T,
 ): Promise<T["_"]["result"]> {
   const claims = JSON.stringify({ sub: userId });
   const [, , result] = await ownerDb.batch([
-    ownerDb.execute(sql`select set_config('request.jwt.claims', ${claims}, true)`),
+    ownerDb.execute(
+      sql`select set_config('request.jwt.claims', ${claims}, true)`,
+    ),
     ownerDb.execute(sql`set local role authenticated`),
     build(ownerDb),
   ]);

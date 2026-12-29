@@ -46,18 +46,37 @@ function wallClock(ms: number, timeZone: string) {
   for (const { type, value } of fmt.formatToParts(ms)) {
     if (type !== "literal") p[type] = Number(value);
   }
-  return p as { year: number; month: number; day: number; hour: number; minute: number; second: number };
+  return p as {
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+    minute: number;
+    second: number;
+  };
 }
 
 /** How far `timeZone` is ahead of UTC at instant `ms`, in ms. */
 function offsetAt(ms: number, timeZone: string): number {
   const w = wallClock(ms, timeZone);
-  const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
+  const asUtc = Date.UTC(
+    w.year,
+    w.month - 1,
+    w.day,
+    w.hour,
+    w.minute,
+    w.second,
+  );
   return asUtc - Math.floor(ms / 1000) * 1000;
 }
 
 /** The instant local midnight starts on y-m-d (month 1-based, may overflow). */
-function zonedMidnight(year: number, month: number, day: number, timeZone: string): number {
+function zonedMidnight(
+  year: number,
+  month: number,
+  day: number,
+  timeZone: string,
+): number {
   const guess = Date.UTC(year, month - 1, day);
   // Two passes settle the offset, including across a DST change.
   const first = guess - offsetAt(guess, timeZone);
@@ -72,7 +91,7 @@ function zonedMidnight(year: number, month: number, day: number, timeZone: strin
 export function localDays(
   nowMs: number,
   count: number,
-  { skip = 0, timeZone }: { skip?: number; timeZone?: string } = {}
+  { skip = 0, timeZone }: { skip?: number; timeZone?: string } = {},
 ): LocalDay[] {
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = wallClock(nowMs, zone);
@@ -81,7 +100,10 @@ export function localDays(
     month: "long",
     day: "numeric",
   });
-  const nameFmt = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long" });
+  const nameFmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    weekday: "long",
+  });
 
   return Array.from({ length: count }, (_, i) => {
     const d = today.day + skip + i;

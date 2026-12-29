@@ -79,7 +79,9 @@ const AnimeDay = ({
       </div>
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <span className="text-xs font-bold text-muted-foreground tracking-widest uppercase whitespace-nowrap">
-          <span className="hidden sm:inline">{airingSchedules.length} PREMIERES</span>
+          <span className="hidden sm:inline">
+            {airingSchedules.length} PREMIERES
+          </span>
           <span className="sm:hidden">{airingSchedules.length}</span>
         </span>
         <ChevronRight

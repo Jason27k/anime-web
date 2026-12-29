@@ -42,10 +42,10 @@ export default function RootLayout({
             position="bottom-right"
             toastOptions={{
               style: {
-                background: 'hsl(var(--surface-container-high))',
-                border: '1px solid hsl(var(--outline-variant))',
-                color: 'hsl(var(--foreground))',
-                borderRadius: '0.75rem',
+                background: "hsl(var(--surface-container-high))",
+                border: "1px solid hsl(var(--outline-variant))",
+                color: "hsl(var(--foreground))",
+                borderRadius: "0.75rem",
               },
             }}
           />

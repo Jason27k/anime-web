@@ -40,7 +40,10 @@ export function DayRowsSkeleton({ count = 6 }: { count?: number }) {
             <Skeleton className="h-6 w-24 sm:h-7 sm:w-32" />
             <div className="hidden sm:flex gap-1.5">
               {[...Array(4)].map((_, j) => (
-                <div key={j} className="w-1.5 h-1.5 rounded-full bg-primary/20" />
+                <div
+                  key={j}
+                  className="w-1.5 h-1.5 rounded-full bg-primary/20"
+                />
               ))}
             </div>
           </div>

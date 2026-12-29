@@ -36,12 +36,20 @@ query ($ids: [Int]) {
   }
 }`;
 
-type FuzzyDate = { year: number | null; month: number | null; day: number | null };
+type FuzzyDate = {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+};
 
 export type AniListMedia = {
   id: number;
   idMal: number | null;
-  title: { romaji: string | null; english: string | null; native: string | null };
+  title: {
+    romaji: string | null;
+    english: string | null;
+    native: string | null;
+  };
   coverImage: { extraLarge: string; color: string | null };
   bannerImage: string | null;
   description: string | null;
@@ -75,7 +83,11 @@ export type AniListMedia = {
 export type SchedulePageResponse = {
   Page: {
     pageInfo: { hasNextPage: boolean };
-    airingSchedules: { episode: number; airingAt: number; media: AniListMedia }[];
+    airingSchedules: {
+      episode: number;
+      airingAt: number;
+      media: AniListMedia;
+    }[];
   };
 };
 

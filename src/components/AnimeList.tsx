@@ -45,8 +45,13 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
     if (anime.nextAiringEpisode && anime.nextAiringEpisode.airingAt) {
       const date = convertUTCToLocal(anime.nextAiringEpisode.airingAt);
       const days = [
-        "Sundays", "Mondays", "Tuesdays", "Wednesdays",
-        "Thursdays", "Fridays", "Saturdays",
+        "Sundays",
+        "Mondays",
+        "Tuesdays",
+        "Wednesdays",
+        "Thursdays",
+        "Fridays",
+        "Saturdays",
       ];
       const dayString = days[date.getDay()] || "No time specified";
       const time = date.toLocaleTimeString("en-US", {
@@ -61,18 +66,42 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
   }
 
   const tabs = [
-    { route: "all" as const, label: "All", icon: LayoutGrid, href: "/my-anime" },
-    { route: "watching" as const, label: "Watching", icon: PlayCircle, href: "/my-anime/watching" },
-    { route: "finished" as const, label: "Completed", icon: CheckCircle2, href: "/my-anime/finished" },
-    { route: "dropped" as const, label: "Dropped", icon: XCircle, href: "/my-anime/dropped" },
+    {
+      route: "all" as const,
+      label: "All",
+      icon: LayoutGrid,
+      href: "/my-anime",
+    },
+    {
+      route: "watching" as const,
+      label: "Watching",
+      icon: PlayCircle,
+      href: "/my-anime/watching",
+    },
+    {
+      route: "finished" as const,
+      label: "Completed",
+      icon: CheckCircle2,
+      href: "/my-anime/finished",
+    },
+    {
+      route: "dropped" as const,
+      label: "Dropped",
+      icon: XCircle,
+      href: "/my-anime/dropped",
+    },
   ];
 
   const getStatusFilter = (r: typeof route) => {
     switch (r) {
-      case "watching": return "WATCHING";
-      case "finished": return "COMPLETED";
-      case "dropped": return "DROPPED";
-      default: return null;
+      case "watching":
+        return "WATCHING";
+      case "finished":
+        return "COMPLETED";
+      case "dropped":
+        return "DROPPED";
+      default:
+        return null;
     }
   };
 
@@ -137,8 +166,8 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
               animeInfo.status === "COMPLETED"
                 ? 100
                 : animeInfo.anime.episodes && animeInfo.episode
-                ? (animeInfo.episode / animeInfo.anime.episodes) * 100
-                : 0;
+                  ? (animeInfo.episode / animeInfo.anime.episodes) * 100
+                  : 0;
 
             const airingInfo = timeOrSeasonString(animeInfo.anime);
             const displayTitle = getTitle(animeInfo.anime.title);
@@ -150,12 +179,16 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
                 episode: animeInfo.episode,
                 status: animeInfo.status,
                 totalEpisodes: animeInfo.anime.episodes,
-                isAnimeFinishedAiring: animeInfo.anime.nextAiringEpisode === null,
+                isAnimeFinishedAiring:
+                  animeInfo.anime.nextAiringEpisode === null,
                 coverImage: animeInfo.anime.coverImage.extraLarge,
               });
 
             return (
-              <div key={animeInfo.anime.id} className="group flex flex-col gap-3">
+              <div
+                key={animeInfo.anime.id}
+                className="group flex flex-col gap-3"
+              >
                 {/* Cover Image */}
                 <div
                   className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface-container-low shadow-xl transition-transform duration-300 group-hover:scale-[1.03] group-hover:shadow-primary/10 cursor-pointer"
@@ -182,7 +215,10 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
                     animeInfo.anime.episodes &&
                     animeInfo.anime.episodes > 1 && (
                       <div className="absolute bottom-0 left-0 right-0 pointer-events-none">
-                        <Progress value={progressPercent} className="h-1 rounded-none" />
+                        <Progress
+                          value={progressPercent}
+                          className="h-1 rounded-none"
+                        />
                       </div>
                     )}
                 </div>
@@ -204,12 +240,16 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
                         {animeInfo.episode || 1}/{animeInfo.anime.episodes} EPS
                       </span>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">—</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        —
+                      </span>
                     )}
                   </div>
 
                   {airingInfo && (
-                    <p className="text-xs text-muted-foreground">{airingInfo}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {airingInfo}
+                    </p>
                   )}
 
                   {/* Status label on "all" tab */}
@@ -219,15 +259,15 @@ export default function AnimeList({ animeInfoList, route }: AnimeListProps) {
                         animeInfo.status === "WATCHING"
                           ? "text-primary"
                           : animeInfo.status === "COMPLETED"
-                          ? "text-green-500"
-                          : "text-muted-foreground"
+                            ? "text-green-500"
+                            : "text-muted-foreground"
                       }`}
                     >
                       {animeInfo.status === "WATCHING"
                         ? "Watching"
                         : animeInfo.status === "COMPLETED"
-                        ? "Completed"
-                        : "Dropped"}
+                          ? "Completed"
+                          : "Dropped"}
                     </span>
                   )}
                 </div>
