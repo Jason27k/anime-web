@@ -83,7 +83,8 @@ export default function SignInPage() {
   }
 
   const awaitingSecondFactor =
-    signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust";
+    signIn.status === "needs_second_factor" ||
+    signIn.status === "needs_client_trust";
 
   if (awaitingSecondFactor) {
     return (
@@ -104,13 +105,18 @@ export default function SignInPage() {
                   ? "Enter the code sent to your email address."
                   : "Enter the code sent to your phone."}
             </p>
-            <CodeInput value={code} onChange={setCode} onComplete={verifySecondFactor} />
+            <CodeInput
+              value={code}
+              onChange={setCode}
+              onComplete={verifySecondFactor}
+            />
             <ErrorText message={errorMessage(errors.fields.code)} center />
             <SubmitButton pending={pending}>Verify</SubmitButton>
           </form>
         ) : unsupported ? (
           <p className="text-sm text-muted-foreground text-center">
-            This account needs a verification method this page doesn&apos;t support yet.
+            This account needs a verification method this page doesn&apos;t
+            support yet.
           </p>
         ) : (
           <SubmitButton pending={pending} onClick={startSecondFactor}>
@@ -135,7 +141,11 @@ export default function SignInPage() {
       <ErrorText message={globalError} />
       <form action={handlePassword} className="space-y-6">
         <div className="space-y-4">
-          <Field id="identifier" label="Username or Email" error={errors.fields.identifier}>
+          <Field
+            id="identifier"
+            label="Username or Email"
+            error={errors.fields.identifier}
+          >
             <input
               id="identifier"
               name="identifier"
@@ -147,20 +157,30 @@ export default function SignInPage() {
             />
           </Field>
           <Field id="password" label="Password" error={errors.fields.password}>
-            <PasswordInput id="password" name="password" autoComplete="current-password" />
+            <PasswordInput
+              id="password"
+              name="password"
+              autoComplete="current-password"
+            />
           </Field>
         </div>
         <SubmitButton pending={pending}>Sign In</SubmitButton>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        <Link href="/forgot-password" className="text-primary hover:text-primary/80 transition-colors">
+        <Link
+          href="/forgot-password"
+          className="text-primary hover:text-primary/80 transition-colors"
+        >
           Forgot password?
         </Link>
       </p>
       <p className="text-center text-sm text-muted-foreground">
         No account?{" "}
-        <Link href="/sign-up" className="text-primary hover:text-primary/80 transition-colors font-medium">
+        <Link
+          href="/sign-up"
+          className="text-primary hover:text-primary/80 transition-colors font-medium"
+        >
           Create one
         </Link>
       </p>

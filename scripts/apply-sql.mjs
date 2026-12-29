@@ -27,7 +27,9 @@ const statements = text
   .filter(Boolean);
 
 const host = new URL(process.env.DATABASE_URL).hostname.split(".")[0];
-console.log(`Applying ${statements.length} statements from ${file} to ${host} …`);
+console.log(
+  `Applying ${statements.length} statements from ${file} to ${host} …`,
+);
 
 const sql = neon(process.env.DATABASE_URL);
 await sql.transaction(statements.map((s) => sql.query(s)));

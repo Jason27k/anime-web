@@ -31,25 +31,25 @@
 
 /* Dark mode CSS variables — palette from calendar.html */
 .dark {
-  --background: 214 20% 8%;          /* #101418 */
-  --foreground: 213 12% 88%;         /* #e0e3e8 */
-  --card: 210 15% 12%;               /* #1c2024 surface-container */
+  --background: 214 20% 8%; /* #101418 */
+  --foreground: 213 12% 88%; /* #e0e3e8 */
+  --card: 210 15% 12%; /* #1c2024 surface-container */
   --card-foreground: 213 12% 88%;
   --popover: 210 15% 12%;
   --popover-foreground: 213 12% 88%;
-  --primary: 28 100% 73%;            /* #ffb778 */
+  --primary: 28 100% 73%; /* #ffb778 */
   --primary-foreground: 30 100% 15%; /* #4c2700 on-primary */
-  --secondary: 30 100% 73%;          /* #ffbc74 */
+  --secondary: 30 100% 73%; /* #ffbc74 */
   --secondary-foreground: 33 100% 14%;
-  --muted: 210 15% 11%;              /* #181c20 surface-container-low */
-  --muted-foreground: 27 30% 77%;    /* #dbc2af on-surface-variant */
-  --accent: 210 10% 17%;             /* #262a2e surface-container-high */
+  --muted: 210 15% 11%; /* #181c20 surface-container-low */
+  --muted-foreground: 27 30% 77%; /* #dbc2af on-surface-variant */
+  --accent: 210 10% 17%; /* #262a2e surface-container-high */
   --accent-foreground: 213 12% 88%;
-  --destructive: 5 100% 84%;         /* #ffb4ab */
+  --destructive: 5 100% 84%; /* #ffb4ab */
   --destructive-foreground: 356 100% 29%;
-  --border: 24 23% 27%;              /* #554335 outline-variant */
+  --border: 24 23% 27%; /* #554335 outline-variant */
   --input: 24 23% 27%;
-  --ring: 28 100% 73%;               /* #ffb778 */
+  --ring: 28 100% 73%; /* #ffb778 */
   --chart-1: 220 70% 50%;
   --chart-2: 160 60% 45%;
   --chart-3: 30 80% 55%;
@@ -57,16 +57,16 @@
   --chart-5: 340 75% 55%;
 
   /* Surface design tokens */
-  --surface-container-lowest: 213 19% 6%;  /* #0b0f12 */
-  --surface-container-low: 210 15% 11%;    /* #181c20 */
-  --surface-container: 210 15% 12%;        /* #1c2024 */
-  --surface-container-high: 210 10% 17%;   /* #262a2e */
+  --surface-container-lowest: 213 19% 6%; /* #0b0f12 */
+  --surface-container-low: 210 15% 11%; /* #181c20 */
+  --surface-container: 210 15% 12%; /* #1c2024 */
+  --surface-container-high: 210 10% 17%; /* #262a2e */
   --surface-container-highest: 210 7% 22%; /* #313539 */
-  --on-surface-variant: 27 30% 77%;        /* #dbc2af */
-  --primary-container: 30 100% 42%;        /* #d67901 */
-  --on-primary: 30 100% 15%;              /* #4c2700 */
-  --outline-variant: 24 23% 27%;           /* #554335 */
-  --outline: 27 16% 56%;                   /* #a38d7c */
+  --on-surface-variant: 27 30% 77%; /* #dbc2af */
+  --primary-container: 30 100% 42%; /* #d67901 */
+  --on-primary: 30 100% 15%; /* #4c2700 */
+  --outline-variant: 24 23% 27%; /* #554335 */
+  --outline: 27 16% 56%; /* #a38d7c */
 }
 
 @theme {
@@ -121,8 +121,13 @@ body {
 }
 
 /* Hide scrollbar utility */
-.hide-scrollbar::-webkit-scrollbar { display: none; }
-.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
 /* Custom scrollbar for horizontal scroll sections */
 .custom-scrollbar::-webkit-scrollbar {

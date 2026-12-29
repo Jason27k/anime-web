@@ -1,5 +1,10 @@
 "use client";
-import { createContext, useCallback, useMemo, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 
 export type CardSize = "small" | "medium" | "large";
 export type GridDensity = "compact" | "comfortable" | "spacious";
@@ -53,12 +58,15 @@ export default function Provider({ children }: { children: React.ReactNode }) {
   const raw = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(SETTINGS_KEY),
-    () => null
+    () => null,
   );
   const settings = useMemo(() => parseSettings(raw), [raw]);
 
   const updateSettings = useCallback((updates: Partial<UserSettings>) => {
-    const next = { ...parseSettings(localStorage.getItem(SETTINGS_KEY)), ...updates };
+    const next = {
+      ...parseSettings(localStorage.getItem(SETTINGS_KEY)),
+      ...updates,
+    };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event(SETTINGS_EVENT));
   }, []);

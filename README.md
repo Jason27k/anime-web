@@ -40,14 +40,14 @@ You'll need Node.js and a Neon Postgres database with the `authenticated` role a
 
 2. Create `.env.local` with these variables:
 
-   | Variable | What it's for |
-   | --- | --- |
-   | `DATABASE_URL` | Neon connection string |
-   | `CRON_SECRET` | Any long random string; protects the sync endpoint |
-   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key |
-   | `CLERK_SECRET_KEY` | Clerk secret key |
-   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/sign-in` |
-   | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-up` |
+   | Variable                            | What it's for                                      |
+   | ----------------------------------- | -------------------------------------------------- |
+   | `DATABASE_URL`                      | Neon connection string                             |
+   | `CRON_SECRET`                       | Any long random string; protects the sync endpoint |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key                              |
+   | `CLERK_SECRET_KEY`                  | Clerk secret key                                   |
+   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`     | `/sign-in`                                         |
+   | `NEXT_PUBLIC_CLERK_SIGN_UP_URL`     | `/sign-up`                                         |
 
 3. Create the tables and grants:
 
@@ -82,12 +82,12 @@ Then open http://localhost:3000.
 
 The end-to-end tests write to a real database, so they need their own settings in `.env.e2e`:
 
-| Variable | What it's for |
-| --- | --- |
-| `DATABASE_URL` | A separate Neon branch; the tests refuse to run against the one in `.env.local` |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Keys from a Clerk development instance |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` and `/sign-up` |
-| `USER_EMAIL` | An existing user in that Clerk instance, with a `+clerk_test` address |
+| Variable                                                         | What it's for                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                   | A separate Neon branch; the tests refuse to run against the one in `.env.local` |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`          | Keys from a Clerk development instance                                          |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` and `/sign-up`                                                       |
+| `USER_EMAIL`                                                     | An existing user in that Clerk instance, with a `+clerk_test` address           |
 
 Playwright starts its own dev server, so stop `npm run dev` first.
 

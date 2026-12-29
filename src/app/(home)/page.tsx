@@ -8,7 +8,10 @@ import {
   type ListState,
 } from "@/components/Calendar/ScheduleContext";
 import { RestOfWeek, TodaySchedule } from "@/components/Calendar/ScheduleDays";
-import { DayRowsSkeleton, TodaySkeleton } from "@/components/Calendar/ScheduleSkeletons";
+import {
+  DayRowsSkeleton,
+  TodaySkeleton,
+} from "@/components/Calendar/ScheduleSkeletons";
 import TimezoneSync from "@/components/Calendar/TimezoneSync";
 
 async function getListState(): Promise<ListState> {

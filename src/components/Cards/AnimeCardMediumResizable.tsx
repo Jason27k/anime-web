@@ -10,7 +10,11 @@ import { formatAiringTime } from "@/utils/timezone";
 // (schedule) data fit.
 type CardAnime = {
   id: number;
-  title: { english?: string | null; romaji?: string | null; native?: string | null };
+  title: {
+    english?: string | null;
+    romaji?: string | null;
+    native?: string | null;
+  };
   coverImage: { extraLarge: string };
   episodes?: number | null;
   nextAiringEpisode?: { episode: number } | null;
@@ -46,7 +50,8 @@ const AnimeMediumResizable = ({
   // If the optimizer fails (e.g. Vercel's monthly limit returns 402), fall
   // back to AniList's original file rather than showing a broken cover.
   const [optimizeFailed, setOptimizeFailed] = useState(false);
-  const title = anime.title.english ?? anime.title.romaji ?? anime.title.native ?? "";
+  const title =
+    anime.title.english ?? anime.title.romaji ?? anime.title.native ?? "";
 
   const airingString = airing ? formatAiringTime(airing, timeZone) : "";
 
@@ -59,7 +64,10 @@ const AnimeMediumResizable = ({
   return (
     <Link
       href={"/anime/" + anime.id}
-      className={cn(className, "flex flex-col group cursor-pointer w-full min-w-0")}
+      className={cn(
+        className,
+        "flex flex-col group cursor-pointer w-full min-w-0",
+      )}
     >
       <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-container-low mb-3 transition-transform duration-500 hover:scale-[1.03] shadow-lg hover:shadow-primary/10">
         <Image

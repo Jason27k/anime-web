@@ -70,7 +70,13 @@ export function mapMedia(m: AniListMedia): NewAnimeRow {
     endDate: fuzzyToDate(m.endDate),
     externalLinks: (m.externalLinks ?? [])
       .filter((l) => !l.isDisabled)
-      .map(({ site, url, type, color, icon }) => ({ site, url, type, color, icon })),
+      .map(({ site, url, type, color, icon }) => ({
+        site,
+        url,
+        type,
+        color,
+        icon,
+      })),
     trailer: m.trailer?.id && m.trailer.site ? m.trailer : null,
     syncedAt: new Date(),
   };
@@ -108,7 +114,10 @@ async function upsertAnime(rows: Map<number, NewAnimeRow>) {
     await ownerDb
       .insert(anime)
       .values(batch)
-      .onConflictDoUpdate({ target: anime.id, set: excludedSet(anime, ["id"]) });
+      .onConflictDoUpdate({
+        target: anime.id,
+        set: excludedSet(anime, ["id"]),
+      });
   }
 }
 
@@ -136,7 +145,7 @@ type Fetched = {
 async function fetchScheduleWindow(
   from: number,
   to: number,
-  deadline: number
+  deadline: number,
 ): Promise<Fetched> {
   const animeRows = new Map<number, NewAnimeRow>();
   const episodeRows = new Map<string, NewAiringEpisodeRow>();
@@ -144,7 +153,11 @@ async function fetchScheduleWindow(
   for (let page = 1; page <= MAX_SCHEDULE_PAGES; page++) {
     if (page > 1) {
       if (Date.now() + REQUEST_GAP_MS >= deadline) {
-        return { animeRows, episodeRows, partialError: `time budget hit after ${page - 1} schedule pages` };
+        return {
+          animeRows,
+          episodeRows,
+          partialError: `time budget hit after ${page - 1} schedule pages`,
+        };
       }
       await sleep(REQUEST_GAP_MS);
     }
@@ -154,12 +167,16 @@ async function fetchScheduleWindow(
       data = await anilistQuery<SchedulePageResponse>(
         SCHEDULE_PAGE_QUERY,
         { from, to, page },
-        deadline
+        deadline,
       );
     } catch (err) {
       // Nothing fetched yet: the whole sync failed. Otherwise keep what we have.
       if (page === 1) throw err;
-      return { animeRows, episodeRows, partialError: `schedule page ${page}: ${(err as Error).message}` };
+      return {
+        animeRows,
+        episodeRows,
+        partialError: `schedule page ${page}: ${(err as Error).message}`,
+      };
     }
 
     for (const s of data.Page.airingSchedules) {
@@ -182,32 +199,41 @@ async function fetchScheduleWindow(
  * or still airing and not refreshed for a while (e.g. on a mid-season break).
  */
 async function listAnimeNeedingRefresh(alreadySynced: Set<number>) {
-  const staleBefore = new Date(Date.now() - REFRESH_LIST_ANIME_AFTER_DAYS * DAY * 1000);
+  const staleBefore = new Date(
+    Date.now() - REFRESH_LIST_ANIME_AFTER_DAYS * DAY * 1000,
+  );
   const rows = await ownerDb
     .selectDistinct({ id: myAnimes.animeId })
     .from(myAnimes)
     .leftJoin(anime, sql`${anime.id} = ${myAnimes.animeId}`)
     .where(
-      sql`${anime.id} is null or (${anime.status} in ('RELEASING', 'NOT_YET_RELEASED') and ${anime.syncedAt} < ${staleBefore})`
+      sql`${anime.id} is null or (${anime.status} in ('RELEASING', 'NOT_YET_RELEASED') and ${anime.syncedAt} < ${staleBefore})`,
     );
   return rows.map((r) => r.id).filter((id) => !alreadySynced.has(id));
 }
 
 /** Best-effort: never throws; stops at the first failure or the deadline. */
-async function fetchMediaByIds(ids: number[], deadline: number): Promise<Fetched> {
+async function fetchMediaByIds(
+  ids: number[],
+  deadline: number,
+): Promise<Fetched> {
   const animeRows = new Map<number, NewAnimeRow>();
   const episodeRows = new Map<string, NewAiringEpisodeRow>();
 
   for (const batch of chunk(ids, 50)) {
     if (Date.now() + REQUEST_GAP_MS >= deadline) {
-      return { animeRows, episodeRows, partialError: "time budget hit during list backfill" };
+      return {
+        animeRows,
+        episodeRows,
+        partialError: "time budget hit during list backfill",
+      };
     }
     await sleep(REQUEST_GAP_MS);
     try {
       const data = await anilistQuery<MediaByIdsResponse>(
         MEDIA_BY_IDS_QUERY,
         { ids: batch },
-        deadline
+        deadline,
       );
       for (const m of data.Page.media) {
         animeRows.set(m.id, mapMedia(m));
@@ -215,7 +241,11 @@ async function fetchMediaByIds(ids: number[], deadline: number): Promise<Fetched
         if (ep) episodeRows.set(`${ep.animeId}:${ep.episode}`, ep);
       }
     } catch (err) {
-      return { animeRows, episodeRows, partialError: `list backfill: ${(err as Error).message}` };
+      return {
+        animeRows,
+        episodeRows,
+        partialError: `list backfill: ${(err as Error).message}`,
+      };
     }
   }
 
@@ -256,14 +286,14 @@ export async function runSync(): Promise<SyncResult> {
     const schedule = await fetchScheduleWindow(
       now - LOOKBACK_DAYS * DAY,
       now + LOOKAHEAD_DAYS * DAY,
-      deadline
+      deadline,
     );
     // Anime first — airing_episode has a foreign key to it.
     await upsertAnime(schedule.animeRows);
     await upsertEpisodes(schedule.episodeRows);
 
     const backfillIds = await listAnimeNeedingRefresh(
-      new Set(schedule.animeRows.keys())
+      new Set(schedule.animeRows.keys()),
     );
     let backfilled: Fetched = {
       animeRows: new Map(),
@@ -294,7 +324,10 @@ export async function runSync(): Promise<SyncResult> {
     await recordSyncState({
       lastSuccessAt: new Date(),
       lastError: result.partial
-        ? `${new Date().toISOString()}: partial run: ${result.partial}`.slice(0, 2000)
+        ? `${new Date().toISOString()}: partial run: ${result.partial}`.slice(
+            0,
+            2000,
+          )
         : null,
       animeSynced: result.animeSynced,
       episodesSynced: result.episodesSynced,
@@ -305,7 +338,10 @@ export async function runSync(): Promise<SyncResult> {
     return result;
   } catch (err) {
     await recordSyncState({
-      lastError: `${new Date().toISOString()}: ${(err as Error).message}`.slice(0, 2000),
+      lastError: `${new Date().toISOString()}: ${(err as Error).message}`.slice(
+        0,
+        2000,
+      ),
     }).catch(() => {});
     // Earlier steps may have written data before the failure.
     revalidateTag(CATALOG_TAG, { expire: 0 });

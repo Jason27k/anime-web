@@ -8,7 +8,7 @@ export class AniListError extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
-    readonly retryAfterMs?: number
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = "AniListError";
@@ -20,20 +20,26 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function attemptQuery<T>(
   query: string,
   variables: Record<string, unknown> | undefined,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<T> {
   let res: Response;
   try {
     res = await fetch(ANILIST_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body: JSON.stringify({ query, variables }),
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     // Network error / timeout
-    throw new AniListError(`AniList unreachable: ${(err as Error).message}`, true);
+    throw new AniListError(
+      `AniList unreachable: ${(err as Error).message}`,
+      true,
+    );
   }
 
   if (!res.ok) {
@@ -43,11 +49,14 @@ async function attemptQuery<T>(
       res.status === 429 || res.status >= 500,
       Number.isFinite(retryAfter) && retryAfter > 0
         ? Math.min(retryAfter, 60) * 1000
-        : undefined
+        : undefined,
     );
   }
 
-  const body = (await res.json()) as { data?: T; errors?: { message: string }[] };
+  const body = (await res.json()) as {
+    data?: T;
+    errors?: { message: string }[];
+  };
   if (body.errors?.length) {
     // A GraphQL error means the query/variables are wrong; retrying won't help.
     throw new AniListError(body.errors.map((e) => e.message).join("; "), false);
@@ -66,7 +75,7 @@ async function attemptQuery<T>(
 export async function anilistQuery<T>(
   query: string,
   variables?: Record<string, unknown>,
-  deadline = Infinity
+  deadline = Infinity,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const remaining = deadline - Date.now();
@@ -77,7 +86,7 @@ export async function anilistQuery<T>(
       return await attemptQuery<T>(
         query,
         variables,
-        Math.min(REQUEST_TIMEOUT_MS, remaining)
+        Math.min(REQUEST_TIMEOUT_MS, remaining),
       );
     } catch (err) {
       const e = err as AniListError;

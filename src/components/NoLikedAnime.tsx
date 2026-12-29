@@ -39,7 +39,9 @@ const NoLikedAnime = () => {
             <div className="rounded-full p-2 bg-primary/15 shrink-0">
               <Heart className="h-6 w-6 text-primary" />
             </div>
-            <p className="text-sm text-muted-foreground">Track your progress and see when the next episode airs</p>
+            <p className="text-sm text-muted-foreground">
+              Track your progress and see when the next episode airs
+            </p>
           </div>
           <div className="text-center mt-6">
             <p className="text-muted-foreground text-sm">
@@ -48,7 +50,10 @@ const NoLikedAnime = () => {
           </div>
         </CardContent>
         <CardFooter className="flex flex-col space-y-2">
-          <Button asChild className="w-full bg-primary text-primary-foreground font-bold hover:bg-primary/80 transition-all duration-200">
+          <Button
+            asChild
+            className="w-full bg-primary text-primary-foreground font-bold hover:bg-primary/80 transition-all duration-200"
+          >
             <Link href="/">
               <Calendar className="mr-2 h-4 w-4" /> View Schedule
             </Link>

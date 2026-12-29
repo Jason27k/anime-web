@@ -9,7 +9,15 @@ export function getDayRanges(): Array<{
   name: string;
   dateLabel: string;
 }> {
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const dayNames = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
   const today = new Date();
   return Array.from({ length: 7 }, (_, i) => {
     const date = new Date(today);
@@ -22,7 +30,10 @@ export function getDayRanges(): Array<{
       start: Math.floor(start.getTime() / 1000),
       end: Math.floor(end.getTime() / 1000),
       name: dayNames[date.getDay()],
-      dateLabel: date.toLocaleDateString("en-US", { month: "long", day: "numeric" }),
+      dateLabel: date.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+      }),
     };
   });
 }

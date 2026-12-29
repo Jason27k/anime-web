@@ -47,7 +47,9 @@ export default function ForgotPasswordPage() {
 
   async function verifyCode(value: string) {
     if (!signIn) return;
-    const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code: value });
+    const { error } = await signIn.resetPasswordEmailCode.verifyCode({
+      code: value,
+    });
     if (!error) setStep("password");
   }
 
@@ -66,7 +68,11 @@ export default function ForgotPasswordPage() {
 
       {step === "email" && (
         <form action={sendCode} className="space-y-4">
-          <Field id="email" label="Email address" error={errors.fields.identifier}>
+          <Field
+            id="email"
+            label="Email address"
+            error={errors.fields.identifier}
+          >
             <input
               id="email"
               name="email"
@@ -100,7 +106,11 @@ export default function ForgotPasswordPage() {
 
       {step === "password" && signIn.status !== "needs_second_factor" && (
         <form action={submitPassword} className="space-y-4">
-          <Field id="password" label="New password" error={errors.fields.password}>
+          <Field
+            id="password"
+            label="New password"
+            error={errors.fields.password}
+          >
             <PasswordInput
               id="password"
               name="password"
@@ -114,7 +124,8 @@ export default function ForgotPasswordPage() {
 
       {signIn.status === "needs_second_factor" && (
         <p className="text-sm text-muted-foreground text-center">
-          Your password was reset. This account uses two-factor authentication, so{" "}
+          Your password was reset. This account uses two-factor authentication,
+          so{" "}
           <Link href="/sign-in" className="text-primary hover:text-primary/80">
             continue to verification
           </Link>{" "}

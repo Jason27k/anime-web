@@ -31,10 +31,7 @@ export const AnimeMediumFormatted = ({
           ))
         : animeData &&
           animeData.map((anime: AnimeCardData) => (
-            <AnimeMediumResizable
-              anime={anime}
-              key={anime.id}
-            />
+            <AnimeMediumResizable anime={anime} key={anime.id} />
           ))}
     </div>
   );

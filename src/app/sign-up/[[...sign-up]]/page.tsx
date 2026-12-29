@@ -19,7 +19,10 @@ function SignInLink() {
   return (
     <p className="text-center text-sm text-muted-foreground">
       Already have an account?{" "}
-      <Link href="/sign-in" className="text-primary hover:text-primary/80 transition-colors font-medium">
+      <Link
+        href="/sign-in"
+        className="text-primary hover:text-primary/80 transition-colors font-medium"
+      >
         Sign in
       </Link>
     </p>
@@ -56,7 +59,9 @@ export default function SignUpPage() {
 
   async function handleVerify(value: string) {
     if (!signUp) return;
-    const { error } = await signUp.verifications.verifyEmailCode({ code: value });
+    const { error } = await signUp.verifications.verifyEmailCode({
+      code: value,
+    });
     if (error) return;
     await finishIfComplete();
   }
@@ -85,7 +90,11 @@ export default function SignUpPage() {
           <p className="text-sm text-muted-foreground text-center">
             Enter the code sent to your email address.
           </p>
-          <CodeInput value={code} onChange={setCode} onComplete={handleVerify} />
+          <CodeInput
+            value={code}
+            onChange={setCode}
+            onComplete={handleVerify}
+          />
           <ErrorText message={errorMessage(errors.fields.code)} center />
           <SubmitButton pending={pending}>Verify</SubmitButton>
         </form>
@@ -105,7 +114,10 @@ export default function SignUpPage() {
   }
 
   // Step 3: username still missing (e.g. it was rejected after verification)
-  if (signUp.status === "missing_requirements" && signUp.missingFields.includes("username")) {
+  if (
+    signUp.status === "missing_requirements" &&
+    signUp.missingFields.includes("username")
+  ) {
     return (
       <AuthCard title="Almost there">
         <ErrorText message={globalError} />
@@ -145,7 +157,11 @@ export default function SignUpPage() {
               className={inputClass}
             />
           </Field>
-          <Field id="emailAddress" label="Email" error={errors.fields.emailAddress}>
+          <Field
+            id="emailAddress"
+            label="Email"
+            error={errors.fields.emailAddress}
+          >
             <input
               id="emailAddress"
               name="emailAddress"
@@ -157,7 +173,11 @@ export default function SignUpPage() {
             />
           </Field>
           <Field id="password" label="Password" error={errors.fields.password}>
-            <PasswordInput id="password" name="password" autoComplete="new-password" />
+            <PasswordInput
+              id="password"
+              name="password"
+              autoComplete="new-password"
+            />
           </Field>
         </div>
         {/* Required by Clerk bot protection in custom sign-up flows */}

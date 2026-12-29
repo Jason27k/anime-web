@@ -6,7 +6,11 @@ import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Eye } from "lucide-react";
 import type { SessionResource } from "@clerk/nextjs/types";
 import Logo from "@/components/Logo";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 
 export const inputClass =
   "w-full rounded-lg bg-surface-container-high text-foreground placeholder:text-muted-foreground/50 px-3.5 py-2 text-sm outline-none ring-1 ring-border hover:ring-outline focus:ring-primary transition-all";
@@ -14,7 +18,13 @@ export const inputClass =
 const submitClass =
   "w-full rounded-lg bg-primary text-primary-foreground font-bold text-sm px-4 py-2 hover:bg-primary/80 transition-all duration-200 text-center disabled:opacity-50 disabled:pointer-events-none";
 
-export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
+export function AuthCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className="flex items-center justify-center min-h-[70vh]">
       <div className="w-full max-w-sm">
@@ -32,10 +42,19 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
   );
 }
 
-export function ErrorText({ message, center }: { message?: string | null; center?: boolean }) {
+export function ErrorText({
+  message,
+  center,
+}: {
+  message?: string | null;
+  center?: boolean;
+}) {
   if (!message) return null;
   return (
-    <p role="alert" className={`block text-sm text-destructive${center ? " text-center" : ""}`}>
+    <p
+      role="alert"
+      className={`block text-sm text-destructive${center ? " text-center" : ""}`}
+    >
       {message}
     </p>
   );
@@ -43,7 +62,8 @@ export function ErrorText({ message, center }: { message?: string | null; center
 
 type FieldError = { message: string; longMessage?: string } | null | undefined;
 
-export const errorMessage = (error: FieldError) => error?.longMessage ?? error?.message;
+export const errorMessage = (error: FieldError) =>
+  error?.longMessage ?? error?.message;
 
 export function Field({
   id,

@@ -4,14 +4,15 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 
 ## Status
 
-| Phase | State |
-|---|---|
-| 1 — Own the data | **Deployed to production on 2026-11-28** (PR #4). The first sync was run manually, and the calendar loads from Postgres. |
+| Phase                            | State                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 — Own the data                 | **Deployed to production on 2026-11-28** (PR #4). The first sync was run manually, and the calendar loads from Postgres.                |
 | 2 — Cut scope + Vercel Schedules | **Deployed to production on 2026-11-28** (PR #5). The `sync-schedule` Vercel Schedule is running, and the Upstash env vars are deleted. |
-| 3 — Schedule redesign | Next, on `feat/phase-3-schedule-redesign`. See "Before starting phase 3" below. |
-| 4–5 | Not started |
+| 3 — Schedule redesign            | Next, on `feat/phase-3-schedule-redesign`. See "Before starting phase 3" below.                                                         |
+| 4–5                              | Not started                                                                                                                             |
 
 ### Rolling out phase 1
+
 1. Vercel → Settings → Environment Variables: add `CRON_SECRET` (any long random string).
 2. Neon `main` branch: confirm the `authenticated` role and `pg_session_jwt` extension exist (they do on `dev`, which was branched from `main`). No Neon auth provider is needed (see the RLS decision below).
 3. With `DATABASE_URL` pointed at `main`:
@@ -20,6 +21,7 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 5. Check `/calendar`, `/my-anime` (signed in), and an `/anime/<id>` page.
 
 ### Decisions made in phase 1
+
 - **RLS option B** (proper), enforced in Postgres. `asUser(userId, db => query)` in `src/lib/db.ts` runs each list query in one transaction: `set_config('request.jwt.claims', {sub})`, `SET LOCAL ROLE authenticated`, then the query. `userId` comes from Clerk's server-side `auth()`. Policies live in `src/lib/schema.ts`; GRANTs in `scripts/rls-setup.sql`.
   - We first tried passing the Clerk JWT to Neon (driver `authToken`). Neon returned `jwk not found` even with the Clerk JWKS added under Data API settings, and the token's `kid` did match. Neon has folded its JWT-RLS feature into the Data API, so providers added there don't seem to apply to driver connections. Dropped on 2026-11-28; no Neon auth provider config is needed now.
 - **Migrations:** `drizzle-kit generate` produces the SQL (kept in git), and `scripts/apply-sql.mjs` applies it in one transaction. The database has no `__drizzle_migrations` table (it was created with `push`), so `drizzle-kit migrate` isn't used.
@@ -28,6 +30,7 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 - **Detail pages for anime that aren't in the catalog return 404.** During phase 1, links from home and search to shows outside the schedule window hit this until phase 2 removes those pages.
 
 ### Decisions made in phase 2
+
 - **Cache Components is on** (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`). It's required for `"use cache"`. The build passed with no other changes, because every page that reads request data already sits under a `loading.tsx` or `<Suspense>`.
 - **Catalog caching:** `getWeekSchedule`, `getAnimeDetail` and `getSyncStatus` in `src/lib/catalog.ts` use `"use cache"` + `cacheTag("catalog")` + `cacheLife("hours")`. `runSync()` calls `revalidateTag("catalog", { expire: 0 })` when it finishes, including after a failed run, since earlier steps may already have written data. `getWeekSchedule` computes its time window inside the cache entry; the window has a day of slack on each side, so an entry up to an hour old still covers the visible week.
 - **Redis removed** (`src/lib/cache.ts`, `@upstash/redis`). `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` can be deleted from Vercel.
@@ -39,7 +42,7 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 - **`next dev` restarts renders on a `"use cache"` miss.** It abandons the first render, waits for the cache to fill, then renders again, aborting the first render's network calls with `AbortError: This operation was aborted`. That's expected in dev only. The list reads in `src/app/actions.ts` skip logging aborts (`logUnlessAborted`); new read helpers with a `try/catch` should do the same.
 - **`next build` now needs a working database.** Cache Components prerenders `/` at build time, which runs the schedule query. Every Vercel environment that builds (Production and Preview) needs a valid `DATABASE_URL`, or the build fails. Before this change, a bad URL built fine and only failed when a page loaded.
 - **Duplicate Vercel projects deleted.** The repo had been imported into Vercel three times in 2024 (`anime-web`, `anime-web-ecll`, `anime-web-h4u9`). The two extras held a stale `DATABASE_URL`, which caused the Preview "password authentication failed" errors. They were deleted on 2026-11-28; `anime-web` is the only project. This resolves phase 2 step 6, and previews use the `anime-web` Preview `DATABASE_URL`. A separate Neon branch for previews hasn't been set up; previews currently share whatever that variable points at.
-- **Changing `next.config.ts` restarts `next dev`.** Switching git branches while the dev server runs can make it load the wrong config (it did once with a branch whose config lacked `cacheComponents`, giving *"To use "use cache", please enable the feature flag"*). Fix: `touch next.config.ts`, or restart `npm run dev`.
+- **Changing `next.config.ts` restarts `next dev`.** Switching git branches while the dev server runs can make it load the wrong config (it did once with a branch whose config lacked `cacheComponents`, giving _"To use "use cache", please enable the feature flag"_). Fix: `touch next.config.ts`, or restart `npm run dev`.
 - **Fixed 2026-12-07:** `/anime/<unknown id>` used to render the not-found page with HTTP 200 (a soft 404). Google kept recrawling old all-of-AniList detail URLs about once a minute, and each crawl queried Neon, so the compute never suspended (about 24 active hours a day, on pace for roughly 180 of the free tier's 100 CU-hours a month). Now `src/proxy.ts` answers unknown ids with a plain 404 before Next renders anything. It checks them against the catalog's id list from the prerendered `/api/catalog-ids`, kept in memory for 10 minutes, so these requests cost no database query and no ISR write. Rendering the 404 in the page instead would have cached one page per id, about 27 KB or roughly 4–6 of Vercel Hobby's 200K monthly ISR write units each, which is too many at this crawl rate. As a fallback, the page also checks `isCatalogAnime()` before any Suspense boundary: `loading.tsx` was renamed so it no longer wraps the page, and `generateStaticParams` was added so `params` can be read outside Suspense.
 
 ## Goals
@@ -60,13 +63,13 @@ _Drafted 2026-11-28. Hosting: Vercel Hobby. Database: Neon Postgres (Drizzle). A
 
 ### What depends on AniList
 
-| Surface | Call | When AniList is down |
-|---|---|---|
-| `/calendar` | `fetchSchedule` (`src/app/actions.ts`) | Error page once the Redis entry expires (6h). The cache key includes "today 00:00", so a new day always starts with an empty cache. |
-| `/my-anime/*` | `fetchMyAnimeList` (no cache) | The `catch` returns `[]`, so the list **looks empty**. |
-| `/anime/[id]` | `fetchAniListAnime` (very large query) | Error page once the cache entry expires. |
-| `/`, `/search` | search, genres, today's schedule | Being removed. |
-| Images | `s4.anilist.co` CDN | Usually fine, because the Next image optimizer caches them. |
+| Surface        | Call                                   | When AniList is down                                                                                                                |
+| -------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `/calendar`    | `fetchSchedule` (`src/app/actions.ts`) | Error page once the Redis entry expires (6h). The cache key includes "today 00:00", so a new day always starts with an empty cache. |
+| `/my-anime/*`  | `fetchMyAnimeList` (no cache)          | The `catch` returns `[]`, so the list **looks empty**.                                                                              |
+| `/anime/[id]`  | `fetchAniListAnime` (very large query) | Error page once the cache entry expires.                                                                                            |
+| `/`, `/search` | search, genres, today's schedule       | Being removed.                                                                                                                      |
+| Images         | `s4.anilist.co` CDN                    | Usually fine, because the Next image optimizer caches them.                                                                         |
 
 ### Other issues to fix along the way
 
@@ -172,7 +175,7 @@ sync_state (single row, id = 1)
 { "crons": [{ "path": "/api/cron/sync-schedule", "schedule": "0 9 * * *" }] }
 ```
 
-Legacy cron jobs on Hobby run **once a day**, at any point within the scheduled hour. Vercel now labels them "Legacy": *"Cron Jobs are a legacy feature and will be migrated to Schedules in the future"* (no date given).
+Legacy cron jobs on Hobby run **once a day**, at any point within the scheduled hour. Vercel now labels them "Legacy": _"Cron Jobs are a legacy feature and will be migrated to Schedules in the future"_ (no date given).
 
 **Phase 2: migrate to Vercel Schedules.** Source: [Migrate from Cron Jobs](https://vercel.com/docs/schedules/migrate-from-cron-jobs), plus the Schedules [overview](https://vercel.com/docs/schedules), [concepts](https://vercel.com/docs/schedules/concepts) and [limits](https://vercel.com/docs/schedules/limits) pages, read on 2026-11-28.
 
@@ -221,23 +224,23 @@ Split the 650-line `actions.ts` into:
 
 ### Routes
 
-| Route | Status | Notes |
-|---|---|---|
-| `/` | **New home = Schedule** | Moved from `/calendar` |
-| `/calendar` | Redirect → `/` | `redirects()` in `next.config.ts` (permanent) |
-| `/search` | Redirect → `/` | Then delete the route |
-| `/my-anime`, `/watching`, `/finished`, `/dropped` | Keep | Read from the local database |
-| `/anime/[id]` | **Keep, slimmed** | Local data only |
-| `/sign-in`, `/sign-up`, `/forgot-password`, `/oauth` | Keep | Unchanged |
-| `/api/my-list/*` | Keep | Cheap to keep, and the mobile app may come back (§10) |
-| `/api/cron/sync-schedule` | New | |
+| Route                                                | Status                  | Notes                                                 |
+| ---------------------------------------------------- | ----------------------- | ----------------------------------------------------- |
+| `/`                                                  | **New home = Schedule** | Moved from `/calendar`                                |
+| `/calendar`                                          | Redirect → `/`          | `redirects()` in `next.config.ts` (permanent)         |
+| `/search`                                            | Redirect → `/`          | Then delete the route                                 |
+| `/my-anime`, `/watching`, `/finished`, `/dropped`    | Keep                    | Read from the local database                          |
+| `/anime/[id]`                                        | **Keep, slimmed**       | Local data only                                       |
+| `/sign-in`, `/sign-up`, `/forgot-password`, `/oauth` | Keep                    | Unchanged                                             |
+| `/api/my-list/*`                                     | Keep                    | Cheap to keep, and the mobile app may come back (§10) |
+| `/api/cron/sync-schedule`                            | New                     |                                                       |
 
 ### Schedule page (`/`)
 
 - **Header:** the week range and "All times in your timezone (America/…)". Add a small "Updated 3h ago" indicator from `sync_state`. If `last_success_at` is older than 48h, show a stale warning.
 - **Airing today:** shows ordered by time, with a live countdown (`formatTimeUntilAiring`) and an "aired" state for past episodes. For logged-in users, highlight shows from their list.
 - **Rest of the week:** the existing collapsible day sections.
-- **Filters** (client-side, saved in `localStorage`): *My list only*, *Format* (TV / ONA / all), *Hide low popularity* (replaces the hard-coded `MIN_MEMBERS = 2000`).
+- **Filters** (client-side, saved in `localStorage`): _My list only_, _Format_ (TV / ONA / all), _Hide low popularity_ (replaces the hard-coded `MIN_MEMBERS = 2000`).
 - **Add to list** directly from each card through the existing `AnimeSheet`. Now that search is gone, this is the **main way to add shows**. The trade-off is accepted: users can only add shows while they're airing.
 
 ### My anime (`/my-anime`)
@@ -289,12 +292,12 @@ If you add it, use it for branch and inspection work. Keep schema changes going 
 
 **Recommendation: stay on Vercel.** Vercel Schedules (phase 2, §4) give sync runs every 15 minutes at the most on Hobby. That covers the one thing Cloudflare offered here.
 
-| | Vercel Hobby (stay) | Full move to Cloudflare (OpenNext) |
-|---|---|---|
-| Sync frequency | Legacy cron: 1/day. **Schedules: as often as every 15 min**, with a 15-min jitter window | Any cron expression, free tier |
-| Next 16 support | Native, same day | Through the `@opennextjs/cloudflare` adapter, which can lag new Next releases. Some features (image optimization, certain caching behaviors) need extra setup or paid add-ons. |
-| Migration effort | None | Adapter config, Wrangler, env and secrets setup, image loader, re-verifying Clerk and Neon on the Workers runtime |
-| Analytics | `@vercel/analytics`, `speed-insights` | Replace with Cloudflare Web Analytics |
+|                  | Vercel Hobby (stay)                                                                      | Full move to Cloudflare (OpenNext)                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sync frequency   | Legacy cron: 1/day. **Schedules: as often as every 15 min**, with a 15-min jitter window | Any cron expression, free tier                                                                                                                                                 |
+| Next 16 support  | Native, same day                                                                         | Through the `@opennextjs/cloudflare` adapter, which can lag new Next releases. Some features (image optimization, certain caching behaviors) need extra setup or paid add-ons. |
+| Migration effort | None                                                                                     | Adapter config, Wrangler, env and secrets setup, image loader, re-verifying Clerk and Neon on the Workers runtime                                                              |
+| Analytics        | `@vercel/analytics`, `speed-insights`                                                    | Replace with Cloudflare Web Analytics                                                                                                                                          |
 
 Once the database holds a 14-day window, the site doesn't need frequent syncs to stay up. More frequent syncs only make delays and new shows appear sooner. The plan uses a 6-hourly Vercel Schedule for that. GitHub Actions or a Cloudflare Worker cron trigger is only a fallback if Vercel Schedules turn out unreliable.
 
@@ -315,6 +318,7 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 ## 11. Phases
 
 ### Phase 1 — Own the data (reliability; ship before the redesign)
+
 1. Neon branch for development.
 2. Add `anime`, `airing_episode`, `sync_state` to the schema. Generate the migration.
 3. `src/lib/anilist/` client with retry and backoff, plus a mapper to database rows.
@@ -326,6 +330,7 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 **Done when:** blocking `graphql.anilist.co` locally (for example, with a hosts entry) leaves every page working.
 
 ### Phase 2 — Cut scope
+
 1. Move the schedule to `/`. Add redirects for `/calendar` and `/search`.
 2. Delete the home and search routes, their components, and the related actions and queries.
 3. Remove Redis and swap in `"use cache"` / `cacheTag` and `revalidateTag` from the sync job.
@@ -338,12 +343,14 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 ### Phase 3 — Schedule redesign
 
 **Before starting phase 3:**
+
 - The local Neon dev branch (`.env.local`) was set to expire 2026-11-29 09:22. If it's gone, create a new branch from `main`, point `DATABASE_URL` at it, then run the migration, `npm run db:grants` and `npm run db:sync`.
 - **Current state of the schedule page,** checked 2026-11-28. Item 1 is mostly done already: the server sends a window from 36h back to 8 days ahead (`getWeekSchedule`), and `AnimeCalendar` buckets shows into the viewer's local days. What's left: `AnimeCalendar` calls `new Date()` during render, so the server (UTC) and browser can disagree on "today" and the day labels. Compute the days after mount, or render the day list client-only. A "My List Only" toggle already exists, but it isn't saved anywhere; fold it into item 3's saved filters. The popularity cutoff is still hard-coded (`MIN_POPULARITY = 2000` in `src/app/(home)/page.tsx`).
 - **For item 4,** `getSyncStatus()` in `src/lib/catalog.ts` already exists and is cached under the `catalog` tag; no page uses it yet.
 - **For item 5,** `fetchMyList` already returns the next episode and its air time per entry. Phase 3 is also when `myAnimeTypes.Anime` gets replaced by the Drizzle row type.
 
 **Items:**
+
 1. Client-side local-day grouping (the timezone fix).
 2. "Airing today" section with countdowns.
 3. Filters saved in `localStorage`.
@@ -351,10 +358,12 @@ A full move to Cloudflare is worth revisiting only if Vercel Hobby limits start 
 5. "Episodes behind" and next-air time on `/my-anime`.
 
 ### Phase 4 — Slim detail page
+
 1. Rebuild `AnimeDetails` from the `anime` row plus upcoming episodes.
 2. `notFound()` for anime that aren't in the database.
 
 ### Phase 5 — Later
+
 - **Upcoming season tab:** extend the sync to pull `Page(media(season, seasonYear, status: NOT_YET_RELEASED))` for the next season into the same `anime` table, then add a `/upcoming` route.
 - Mobile app (§10).
 

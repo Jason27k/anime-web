@@ -46,7 +46,8 @@ function isAbort(error: unknown): boolean {
   type E = { name?: string; digest?: string };
   const e = error as (E & { sourceError?: E }) | null;
   return [e, e?.sourceError].some(
-    (x) => x?.name === "AbortError" || x?.digest === "HANGING_PROMISE_REJECTION"
+    (x) =>
+      x?.name === "AbortError" || x?.digest === "HANGING_PROMISE_REJECTION",
   );
 }
 
@@ -73,7 +74,7 @@ export async function fetchMyAnimeIds(): Promise<number[]> {
       db
         .select({ animeId: myAnimes.animeId })
         .from(myAnimes)
-        .where(eq(myAnimes.userId, userId))
+        .where(eq(myAnimes.userId, userId)),
     );
     return rows.map((r) => r.animeId);
   } catch (error) {
@@ -82,7 +83,9 @@ export async function fetchMyAnimeIds(): Promise<number[]> {
   }
 }
 
-export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> {
+export async function fetchMyList(
+  status?: AnimeStatus,
+): Promise<MyListEntry[]> {
   const userId = await getUserIdForRead();
   if (!userId) return [];
 
@@ -90,13 +93,16 @@ export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> 
     const rows = await asUser(userId, (db) => {
       // Next upcoming episode per list entry, from the synced catalog.
       const nextEp = db
-        .select({ episode: airingEpisode.episode, airingAt: airingEpisode.airingAt })
+        .select({
+          episode: airingEpisode.episode,
+          airingAt: airingEpisode.airingAt,
+        })
         .from(airingEpisode)
         .where(
           and(
             eq(airingEpisode.animeId, myAnimes.animeId),
-            gt(airingEpisode.airingAt, sql`now()`)
-          )
+            gt(airingEpisode.airingAt, sql`now()`),
+          ),
         )
         .orderBy(airingEpisode.airingAt)
         .limit(1)
@@ -124,7 +130,7 @@ export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> 
         .where(
           status
             ? and(eq(myAnimes.userId, userId), eq(myAnimes.status, status))
-            : eq(myAnimes.userId, userId)
+            : eq(myAnimes.userId, userId),
         )
         .orderBy(desc(myAnimes.createdAt));
     });
@@ -134,7 +140,8 @@ export async function fetchMyList(status?: AnimeStatus): Promise<MyListEntry[]> 
         ? {
             id: a.id,
             title: {
-              userPreferred: a.titleRomaji ?? a.titleEnglish ?? a.titleNative ?? "",
+              userPreferred:
+                a.titleRomaji ?? a.titleEnglish ?? a.titleNative ?? "",
               romaji: a.titleRomaji ?? "",
               english: a.titleEnglish ?? "",
               native: a.titleNative ?? "",
@@ -176,11 +183,16 @@ export async function fetchMyListStats(): Promise<MyListStats | null> {
       db
         .select({ status: myAnimes.status, count: sql<number>`count(*)::int` })
         .from(myAnimes)
-        .where(eq(myAnimes.userId, userId)
-    )
-      .groupBy(myAnimes.status));
+        .where(eq(myAnimes.userId, userId))
+        .groupBy(myAnimes.status),
+    );
 
-    const stats: MyListStats = { watching: 0, completed: 0, dropped: 0, total: 0 };
+    const stats: MyListStats = {
+      watching: 0,
+      completed: 0,
+      dropped: 0,
+      total: 0,
+    };
     for (const row of result) {
       if (row.status === "WATCHING") stats.watching = row.count;
       else if (row.status === "COMPLETED") stats.completed = row.count;
@@ -194,7 +206,9 @@ export async function fetchMyListStats(): Promise<MyListStats | null> {
   }
 }
 
-export async function getMyListEntry(animeId: number): Promise<MyListEntry | null> {
+export async function getMyListEntry(
+  animeId: number,
+): Promise<MyListEntry | null> {
   const userId = await getUserIdForRead();
   if (!userId) return null;
   try {
@@ -202,7 +216,7 @@ export async function getMyListEntry(animeId: number): Promise<MyListEntry | nul
       db
         .select()
         .from(myAnimes)
-        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId)))
+        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId))),
     );
     if (!r) return null;
     return {
@@ -228,13 +242,17 @@ export async function addToMyList(
   status: "watching" | "completed" | "dropped",
   totalEpisodes: number | null,
   refresh: boolean,
-  episodeOrFormData?: number | FormData
+  episodeOrFormData?: number | FormData,
 ) {
   const userId = await getUserId();
   if (!userId) return { success: false, error: "Not authenticated" };
 
   const apiStatus: AnimeStatus =
-    status === "completed" ? "COMPLETED" : status === "dropped" ? "DROPPED" : "WATCHING";
+    status === "completed"
+      ? "COMPLETED"
+      : status === "dropped"
+        ? "DROPPED"
+        : "WATCHING";
 
   let episode: number | null;
   if (status === "completed" && totalEpisodes) {
@@ -256,7 +274,7 @@ export async function addToMyList(
         .onConflictDoUpdate({
           target: [myAnimes.userId, myAnimes.animeId],
           set: { status: apiStatus, episode },
-        })
+        }),
     );
     if (refresh) revalidateListPages(animeId);
     return { success: true };
@@ -273,7 +291,7 @@ export async function removeFromMyList(animeId: number, refresh: boolean) {
     await asUser(userId, (db) =>
       db
         .delete(myAnimes)
-        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId)))
+        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId))),
     );
     if (refresh) revalidateListPages(animeId);
     return { success: true };
@@ -290,7 +308,7 @@ export async function removeFromMyListWithRevalidation(animeId: number) {
 export async function updateAnimeProgress(
   animeId: number,
   episode: number | null,
-  status: AnimeStatus
+  status: AnimeStatus,
 ) {
   const userId = await getUserId();
   if (!userId) return { success: false, error: "Not authenticated" };
@@ -299,7 +317,7 @@ export async function updateAnimeProgress(
       db
         .update(myAnimes)
         .set({ episode, status })
-        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId)))
+        .where(and(eq(myAnimes.userId, userId), eq(myAnimes.animeId, animeId))),
     );
     revalidateListPages();
     return { success: true };

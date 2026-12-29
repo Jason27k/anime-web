@@ -19,7 +19,9 @@ export default function ProfileLayout({ children, stats }: ProfileLayoutProps) {
         <span className="text-primary font-bold text-sm tracking-[0.2em] uppercase mb-2 block">
           Personal Archive
         </span>
-        <h1 className="text-5xl font-black tracking-tight text-foreground">My Library</h1>
+        <h1 className="text-5xl font-black tracking-tight text-foreground">
+          My Library
+        </h1>
       </header>
 
       <div className="flex flex-col lg:flex-row gap-12">
