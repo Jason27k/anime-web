@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Adds a "Run workflow" button; also a way to refresh the test schedule.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +20,7 @@ jobs:
     name: End-to-end tests
     # PRs from forks and Dependabot don't get the secrets, so skip them.
     if: >-
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
