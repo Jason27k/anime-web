@@ -73,7 +73,7 @@ Then open http://localhost:3000.
   npm test
   ```
 
-- **End-to-end tests (Playwright):** unknown ids, opening an anime from the schedule, and adding to and removing from a signed-in user's list, all in a real browser:
+- **End-to-end tests (Playwright):** unknown ids, signing in, opening an anime from the schedule, and adding to and removing from a signed-in user's list, all in a real browser:
 
   ```bash
   npx playwright install chromium   # first time only
@@ -88,6 +88,7 @@ The end-to-end tests write to a real database, so they need their own settings i
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`          | Keys from a Clerk development instance                                          |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` and `/sign-up`                                                       |
 | `USER_EMAIL`                                                     | An existing user in that Clerk instance, with a `+clerk_test` address           |
+| `PASSWORD`                                                       | That user's password                                                            |
 
 Playwright starts its own dev server, so stop `npm run dev` first.
 
