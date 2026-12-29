@@ -4,6 +4,15 @@ import test, { expect } from "@playwright/test";
 test("adds an anime to the list and removes it again", async ({ page }) => {
   await page.goto("/");
   await clerk.signIn({ page, emailAddress: process.env.USER_EMAIL! });
+
+  // Start from an empty list, in case an earlier run stopped partway.
+  const list = await page.request.get("/api/my-list");
+  expect(list.ok()).toBe(true);
+  for (const { animeId } of (await list.json()).entries) {
+    const removed = await page.request.delete(`/api/my-list/${animeId}`);
+    expect(removed.ok()).toBe(true);
+  }
+
   await page.goto("/");
 
   await expect(
