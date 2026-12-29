@@ -334,6 +334,7 @@ export default function AnimeSheet({
             variant="ghost"
             size="icon"
             onClick={() => setShowDeleteConfirm(true)}
+            aria-label="Remove from list"
             className="text-red-400 hover:text-red-300 hover:bg-red-950/50 shrink-0"
           >
             <Trash2 className="h-5 w-5" />
