@@ -83,4 +83,38 @@ describe("proxy: anime ids", () => {
     expect(responseMixed?.status).toBe(404);
     expect(fakeFetch).not.toHaveBeenCalled();
   });
+
+  it("goes to clerk when known set is null", async () => {
+    const { default: proxy } = await import("./proxy");
+    const fakeFetch = vi
+      .fn()
+      .mockRejectedValue(new Error("Known can't be fetched"));
+    vi.stubGlobal("fetch", fakeFetch);
+
+    const request = new NextRequest("http://localhost:3000/anime/999");
+    const response = await proxy(request, {} as NextFetchEvent);
+    expect(await response?.text()).toBe("clerk");
+  });
+
+  it("retries a failed fetch only after 60 seconds", async () => {
+    const { default: proxy } = await import("./proxy");
+    const fakeFetch = vi
+      .fn()
+      .mockRejectedValue(new Error("Known can't be fetched"));
+    vi.stubGlobal("fetch", fakeFetch);
+
+    const request = new NextRequest("http://localhost:3000/anime/999");
+    const response = await proxy(request, {} as NextFetchEvent);
+    expect(await response?.text()).toBe("clerk");
+
+    vi.advanceTimersByTime(59999);
+    const secondResponse = await proxy(request, {} as NextFetchEvent);
+    expect(await secondResponse?.text()).toBe("clerk");
+    expect(fakeFetch).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1);
+    const thirdResponse = await proxy(request, {} as NextFetchEvent);
+    expect(await thirdResponse?.text()).toBe("clerk");
+    expect(fakeFetch).toHaveBeenCalledTimes(2);
+  });
 });

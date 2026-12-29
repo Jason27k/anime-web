@@ -96,7 +96,7 @@ export default async function proxy(
     }
 
     const known = await catalogIds(request.nextUrl.origin);
-    if (known && !known.has(Number(match[1]))) {
+    if (known && !known.has(Number(id))) {
       return notFound();
     }
   }
