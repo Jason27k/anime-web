@@ -1,0 +1,7 @@
+# Generated files. Prettier already skips what the root .gitignore lists.
+package-lock.json
+drizzle/
+# Written by `next dev`
+AGENTS.md
+# Local files from an editor extension
+.github/modernize/
