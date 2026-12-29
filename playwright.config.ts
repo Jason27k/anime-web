@@ -34,14 +34,16 @@ export default defineConfig({
   /* One at a time: the tests share one user and their list. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: "html",
+  reporter: process.env.CI ? [["list"], ["github"], ["html"]] : "html",
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */
     baseURL: "http://localhost:3000",
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: "on-first-retry",
+    // Not in CI: the repo's reports are public, and traces hold session cookies.
+    trace: process.env.CI ? "off" : "on-first-retry",
+    screenshot: "only-on-failure",
   },
 
   /* Configure projects for major browsers */
@@ -78,6 +80,7 @@ export default defineConfig({
     url: "http://localhost:3000",
     // Never reuse a running dev server: it would be using .env.local's database.
     reuseExistingServer: false,
-    timeout: 120_000,
+    // CI does a full production build first.
+    timeout: process.env.CI ? 300_000 : 120_000,
   },
 });
