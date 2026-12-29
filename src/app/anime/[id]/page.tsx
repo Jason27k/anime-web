@@ -6,6 +6,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AnimeDetailLoading from "./loading-skeleton";
 
+// Navigations here may block: the catalog check has to finish before anything
+// streams, or unknown ids would get a 200 instead of a 404.
+export const instant = false;
+
 // Prerender the anime on this week's schedule. Cache Components needs at
 // least one sample param here to let the page read `params` outside
 // <Suspense>, which it must do to answer unknown ids with a real 404.
