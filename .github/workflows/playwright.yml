@@ -45,6 +45,7 @@ jobs:
           NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
           NEXT_PUBLIC_CLERK_SIGN_UP_URL: /sign-up
           USER_EMAIL: ${{ secrets.USER_EMAIL }}
+          PASSWORD: ${{ secrets.PASSWORD }}
         run: |
           # Only this run's own server uses it, so any random value works.
           export CRON_SECRET="$(openssl rand -hex 32)"
