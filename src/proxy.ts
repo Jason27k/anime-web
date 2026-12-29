@@ -11,13 +11,21 @@ const clerk = clerkMiddleware();
 // ISR write (each rendered 404 would be cached per id, ~4-6 of Vercel
 // Hobby's 200K monthly write units).
 
-const ANIME_PATH = /^\/anime\/(\d+)\/?$/;
+const ANIME_PATH = /^\/anime\/([^/]+)\/?$/;
+const VALID_ID = /^[1-9]\d*$/;
 const IDS_TTL_MS = 10 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 60 * 1000;
 
 let ids: Set<number> | null = null;
 let idsUntil = 0;
 let pending: Promise<void> | null = null;
+
+function notFound() {
+  return new Response(NOT_FOUND_HTML, {
+    status: 404,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
 
 /**
  * Where to fetch /api/catalog-ids from. In production, always the production
@@ -77,12 +85,14 @@ const NOT_FOUND_HTML = `<!DOCTYPE html>
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const match = ANIME_PATH.exec(request.nextUrl.pathname);
   if (match) {
+    const id = match[1];
+    if (!VALID_ID.test(id)) {
+      return notFound();
+    }
+
     const known = await catalogIds(request.nextUrl.origin);
     if (known && !known.has(Number(match[1]))) {
-      return new Response(NOT_FOUND_HTML, {
-        status: 404,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return notFound();
     }
   }
   return clerk(request, event);

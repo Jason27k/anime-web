@@ -15,6 +15,7 @@ describe("proxy: anime ids", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
   it("returns a 404 for an id that isn't in the catalog", async () => {
     const { default: proxy } = await import("./proxy");
@@ -64,5 +65,22 @@ describe("proxy: anime ids", () => {
     vi.advanceTimersByTime(600000);
     await proxy(request, {} as NextFetchEvent);
     expect(fakeFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns 404 for ids containing non-integers", async () => {
+    const { default: proxy } = await import("./proxy");
+    const fakeFetch = vi
+      .fn()
+      .mockImplementation(async () => Response.json([1, 2, 3]));
+    vi.stubGlobal("fetch", fakeFetch);
+    const requestAlpha = new NextRequest("http://localhost:3000/anime/abc");
+    const responseAlpha = await proxy(requestAlpha, {} as NextFetchEvent);
+    expect(responseAlpha?.status).toBe(404);
+    expect(fakeFetch).not.toHaveBeenCalled();
+
+    const requestMixed = new NextRequest("http://localhost:3000/anime/12abc");
+    const responseMixed = await proxy(requestMixed, {} as NextFetchEvent);
+    expect(responseMixed?.status).toBe(404);
+    expect(fakeFetch).not.toHaveBeenCalled();
   });
 });
