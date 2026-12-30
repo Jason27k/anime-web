@@ -25,6 +25,7 @@ Live at [animetrove.com](https://animetrove.com).
 
 - **Data:** a scheduled job (`/api/cron/sync-schedule`) runs every 6 hours. It pulls the airing schedule from AniList's GraphQL API and stores the anime and episodes in Neon, from one day back to two weeks ahead. Pages read only from the database, never from AniList.
 - **Caching:** the schedule is cached and built into the page's static shell, so most visits never touch the database. The sync job clears the cache when it writes new data.
+- **Hidden anime:** `npm run anime:hide -- <id> https://your-deployment.vercel.app` takes a show off the schedule, and `anime:unhide` puts it back. The id is the number in its `/anime/<id>` URL; that page stays reachable.
 - **User lists:** each list query runs as the signed-in user, with row-level security enforced in Postgres.
 - **Unknown ids:** the proxy (`src/proxy.ts`) checks `/anime/<id>` requests against a cached list of every id in the catalog and returns a plain 404 for anything else, before Next renders a page or queries the database. See "The crawler incident" below.
 

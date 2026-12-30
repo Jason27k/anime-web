@@ -1,8 +1,18 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { and, asc, eq, gte, inArray, lte, gt, not } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  gt,
+  not,
+  notInArray,
+} from "drizzle-orm";
 import { ownerDb } from "@/lib/db";
-import { anime, airingEpisode, syncState } from "@/lib/schema";
+import { anime, airingEpisode, hiddenAnime, syncState } from "@/lib/schema";
 import type {
   AnimeDetail,
   ScheduleItem,
@@ -53,6 +63,10 @@ export async function getSchedule(
         gte(anime.popularity, minPopularity),
         formats?.length ? inArray(anime.format, formats) : undefined,
         includeAdult ? undefined : not(anime.isAdult),
+        notInArray(
+          anime.id,
+          ownerDb.select({ id: hiddenAnime.animeId }).from(hiddenAnime),
+        ),
       ),
     )
     .orderBy(asc(airingEpisode.airingAt));

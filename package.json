@@ -14,6 +14,8 @@
     "db:studio": "drizzle-kit studio",
     "db:grants": "node --env-file=.env.local scripts/apply-sql.mjs scripts/rls-setup.sql",
     "db:sync": "node --env-file=.env.local scripts/run-sync.mjs",
+    "anime:hide": "node --env-file=.env.local scripts/hide-anime.mjs hide",
+    "anime:unhide": "node --env-file=.env.local scripts/hide-anime.mjs unhide",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

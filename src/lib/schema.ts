@@ -29,7 +29,8 @@ import {
 // - `anime` / `airing_episode` are a public catalog: readable by
 //   `authenticated` and `anonymous`, writable only by the owner role (the
 //   sync job). No write policies means no writes for non-owner roles.
-// - `sync_state` is internal: RLS on, no policies → owner only.
+// - `sync_state` and `hidden_anime` are internal: RLS on, no policies → owner
+//   only.
 //
 // Table-level GRANTs aren't managed by Drizzle; see scripts/rls-setup.sql.
 
@@ -130,6 +131,19 @@ export const airingEpisode = pgTable(
     }),
   ],
 );
+
+/**
+ * Anime kept off the schedule by hand (`npm run anime:hide`). A separate
+ * table because the sync job overwrites every column of `anime`.
+ */
+export const hiddenAnime = pgTable("hidden_anime", {
+  animeId: integer("anime_id")
+    .primaryKey()
+    .references(() => anime.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+}).enableRLS();
 
 export const syncState = pgTable("sync_state", {
   id: integer("id").primaryKey().default(1),

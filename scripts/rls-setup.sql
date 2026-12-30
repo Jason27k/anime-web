@@ -19,4 +19,4 @@ GRANT SELECT ON anime, airing_episode TO authenticated, anonymous;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON anime, airing_episode FROM authenticated, anonymous;
 
 -- Internal.
-REVOKE ALL ON sync_state FROM authenticated, anonymous;
+REVOKE ALL ON sync_state, hidden_anime FROM authenticated, anonymous;
